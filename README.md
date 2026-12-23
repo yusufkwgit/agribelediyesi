@@ -1,16 +1,21 @@
-# agri_belediyesi
+# Ağrı Belediyesi
 
-Ağrı Belediyesi mobil uygulaması
+| Klasör | İçerik |
+|---|---|
+| `apps/mobil` | Vatandaş uygulaması (Flutter) |
+| `backend` | API (ASP.NET Core, SQL Server) |
 
-## Getting Started
+## API'yi çalıştırma
 
-This project is a starting point for a Flutter application.
+1. `backend/AgriBelediyesi.Api/appsettings.Local.example.json` dosyasını aynı klasöre
+   `appsettings.Local.json` adıyla kopyalayıp doldurun. Bu dosya Git'e girmez.
+2. `dotnet run --project backend/AgriBelediyesi.Api --launch-profile http`
+3. Swagger: http://localhost:5099/swagger
 
-A few resources to get you started if this is your first Flutter project:
+Geliştirmede veritabanı (LocalDB) ve ilk yönetici açılışta oluşturulur.
+Canlı ortamda migration elle uygulanır.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Testler
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- API: `dotnet test backend`
+- Mobil: `apps/mobil` içinde `flutter test`
