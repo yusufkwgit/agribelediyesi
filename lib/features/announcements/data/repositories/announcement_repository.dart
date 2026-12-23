@@ -1,0 +1,69 @@
+import '../models/announcement.dart';
+
+/// Duyuru verisine erişim sözleşmesi.
+///
+/// Bu aşamada yalnızca [MockAnnouncementRepository] kullanılır; ileride
+/// gerçek API ile çalışan bir sınıf aynı arayüzü uygulayarak eklenebilir.
+abstract interface class AnnouncementRepository {
+  /// Duyuruları yeniden eskiye sıralı döndürür.
+  Future<List<Announcement>> fetchAll();
+
+  Future<List<Announcement>> fetchLatest({int limit = 2});
+
+  Future<Announcement?> findById(String id);
+}
+
+/// Tasarım dosyasındaki örnek içerikleri döndüren sahte veri kaynağı.
+class MockAnnouncementRepository implements AnnouncementRepository {
+  const MockAnnouncementRepository();
+
+  static final List<Announcement> _items = [
+    Announcement(
+      id: '1',
+      title: 'Kazım Karabekir Mahallesi 400m İçme Suyu Hattı Yenilendi',
+      summary: 'Bölgedeki basınç ve hat yenileme çalışmaları tamamlanarak su '
+          'akışı normale döndü.',
+      category: AnnouncementCategory.infrastructure,
+      publishedAt: DateTime(2026, 12, 17),
+    ),
+    Announcement(
+      id: '2',
+      title: 'Emlak ve Çevre Temizlik Vergisi 2. Taksit Son Ödeme Tarihi',
+      summary: 'Ödemelerinizi E-Belediye üzerinden veya belediye '
+          'veznelerinden gerçekleştirebilirsiniz.',
+      category: AnnouncementCategory.tax,
+      publishedAt: DateTime(2026, 12, 14),
+    ),
+    Announcement(
+      id: '3',
+      title: 'İmar Revizyonu Sürecine İlişkin Kamuoyu Açıklaması',
+      summary: 'Askı sürecindeki parselasyon planlarına ilişkin itirazlar İmar '
+          "Müdürlüğü'ne yapılabilir.",
+      category: AnnouncementCategory.zoning,
+      publishedAt: DateTime(2026, 12, 9),
+    ),
+    Announcement(
+      id: '4',
+      title: '2027 Yılı Taşınmaz Kiralama İhale İlanı',
+      summary: 'Belediyemize ait iş yerlerinin açık teklif usulü ihale '
+          'şartnamesi yayımlandı.',
+      category: AnnouncementCategory.tender,
+      publishedAt: DateTime(2026, 12, 5),
+    ),
+  ];
+
+  @override
+  Future<List<Announcement>> fetchAll() async => List.unmodifiable(_items);
+
+  @override
+  Future<List<Announcement>> fetchLatest({int limit = 2}) async =>
+      _items.take(limit).toList(growable: false);
+
+  @override
+  Future<Announcement?> findById(String id) async {
+    for (final Announcement item in _items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+}

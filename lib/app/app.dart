@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../core/constants/app_constants.dart';
+import '../core/theme/app_theme.dart';
+import '../features/announcements/data/repositories/announcement_repository.dart';
+import '../features/city_guide/data/repositories/city_guide_repository.dart';
+import '../features/events/data/repositories/event_repository.dart';
+import '../features/home/presentation/providers/home_provider.dart';
+import '../features/news/data/repositories/news_repository.dart';
+import '../features/obituaries/data/repositories/obituary_repository.dart';
+import '../features/pharmacies/data/repositories/pharmacy_repository.dart';
+import '../features/tenders/data/repositories/tender_repository.dart';
+import '../features/transport/data/repositories/transport_repository.dart';
+import '../features/white_desk/data/repositories/white_desk_repository.dart';
+import '../features/white_desk/presentation/providers/white_desk_provider.dart';
+import '../shared/providers/theme_provider.dart';
+import 'router/app_router.dart';
+
+/// Uygulamanın kök widget'ı: bağımlılıklar (Provider), tema ve yönlendirme
+/// burada bir araya getirilir.
+class AgriBelediyesiApp extends StatefulWidget {
+  const AgriBelediyesiApp({
+    super.key,
+    this.announcementRepository = const MockAnnouncementRepository(),
+    this.cityGuideRepository = const AssetCityGuideRepository(),
+    this.eventRepository = const MockEventRepository(),
+    this.newsRepository = const MockNewsRepository(),
+    this.obituaryRepository = const MockObituaryRepository(),
+    this.pharmacyRepository = const MockPharmacyRepository(),
+    this.transportRepository = const MockTransportRepository(),
+    this.tenderRepository = const MockTenderRepository(),
+    this.whiteDeskRepository,
+    this.router,
+    this.initialThemeMode = ThemeMode.light,
+  });
+
+  final AnnouncementRepository announcementRepository;
+  final CityGuideRepository cityGuideRepository;
+  final EventRepository eventRepository;
+  final NewsRepository newsRepository;
+  final ObituaryRepository obituaryRepository;
+  final PharmacyRepository pharmacyRepository;
+  final TransportRepository transportRepository;
+  final TenderRepository tenderRepository;
+
+  /// Verilmezse talepleri bellekte tutan örnek veri kaynağı kullanılır.
+  final WhiteDeskRepository? whiteDeskRepository;
+
+  /// Testlerde farklı başlangıç sayfası vermek için kullanılabilir.
+  final GoRouter? router;
+
+  /// Uygulama açılışındaki tema.
+  final ThemeMode initialThemeMode;
+
+  @override
+  State<AgriBelediyesiApp> createState() => _AgriBelediyesiAppState();
+}
+
+class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
+  late final GoRouter _router = widget.router ?? AppRouter.create();
+  late final WhiteDeskRepository _whiteDeskRepository =
+      widget.whiteDeskRepository ?? MockWhiteDeskRepository();
+
+  @override
+  void dispose() {
+    if (widget.router == null) _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        Provider<AnnouncementRepository>.value(
+          value: widget.announcementRepository,
+        ),
+        Provider<CityGuideRepository>.value(
+          value: widget.cityGuideRepository,
+        ),
+        Provider<EventRepository>.value(value: widget.eventRepository),
+        Provider<NewsRepository>.value(value: widget.newsRepository),
+        Provider<ObituaryRepository>.value(value: widget.obituaryRepository),
+        Provider<PharmacyRepository>.value(value: widget.pharmacyRepository),
+        Provider<TransportRepository>.value(value: widget.transportRepository),
+        Provider<TenderRepository>.value(value: widget.tenderRepository),
+        ChangeNotifierProvider<ThemeProvider>(
+          create: (_) => ThemeProvider(initialMode: widget.initialThemeMode),
+        ),
+        ChangeNotifierProvider<WhiteDeskProvider>(
+          create: (_) => WhiteDeskProvider(
+            whiteDeskRepository: _whiteDeskRepository,
+          )..load(),
+        ),
+        ChangeNotifierProvider<HomeProvider>(
+          create: (context) => HomeProvider(
+            announcementRepository: context.read<AnnouncementRepository>(),
+            newsRepository: context.read<NewsRepository>(),
+          )..load(),
+        ),
+      ],
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, _) => MaterialApp.router(
+          title: AppConstants.appName,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeProvider.mode,
+          routerConfig: _router,
+        ),
+      ),
+    );
+  }
+}
