@@ -1,8 +1,8 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/constants/app_dimens.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../data/models/transport_card.dart';

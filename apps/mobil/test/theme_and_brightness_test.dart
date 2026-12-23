@@ -1,10 +1,10 @@
 import 'package:agri_belediyesi/app/app.dart';
 import 'package:agri_belediyesi/core/constants/app_constants.dart';
-import 'package:agri_belediyesi/core/theme/app_palette.dart';
 import 'package:agri_belediyesi/features/home/presentation/pages/home_page.dart';
 import 'package:agri_belediyesi/features/transport/presentation/widgets/qr_preview.dart';
 import 'package:agri_belediyesi/shared/providers/theme_provider.dart';
 import 'package:agri_belediyesi/shared/utils/screen_brightness.dart';
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

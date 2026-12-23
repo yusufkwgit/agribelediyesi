@@ -1,12 +1,10 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../core/constants/app_dimens.dart';
-import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../shared/widgets/category_date_row.dart';
-import '../../data/models/announcement.dart';
 
 /// Kategori, tarih, başlık ve isteğe bağlı özet içeren duyuru satırı.
 class AnnouncementTile extends StatelessWidget {

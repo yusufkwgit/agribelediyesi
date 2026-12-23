@@ -1,12 +1,12 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/constants/app_dimens.dart';
 import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/category_filter_bar.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../shared/widgets/module_page.dart';
-import '../../data/models/announcement.dart';
+import '../../data/models/announcement_filter.dart';
 import '../../data/repositories/announcement_repository.dart';
 import '../providers/announcements_provider.dart';
 import '../widgets/announcement_tile.dart';

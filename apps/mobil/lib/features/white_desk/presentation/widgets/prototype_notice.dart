@@ -1,8 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_dimens.dart';
-import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/app_text_styles.dart';
 
 /// Taleplerin belediyeye ulaşmadığını belirten uyarı. Gerçek sisteme
 /// bağlanınca kaldırılmalıdır.

@@ -1,11 +1,10 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/constants/app_dimens.dart';
 import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/info_bar.dart';
 import '../../../../core/widgets/list_status.dart';
-import '../../../../shared/utils/date_formatter.dart';
 import '../../../../shared/widgets/module_page.dart';
 import '../../data/models/obituary.dart';
 import '../../data/repositories/obituary_repository.dart';

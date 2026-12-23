@@ -1,9 +1,9 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router/app_routes.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/constants/app_dimens.dart';
 import '../../core/widgets/module_header.dart';
 
 /// Modül liste sayfalarının ortak iskeleti: üst çubuk ve

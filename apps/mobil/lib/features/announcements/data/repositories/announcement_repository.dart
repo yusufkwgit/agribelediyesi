@@ -1,9 +1,6 @@
-import '../models/announcement.dart';
+import 'package:agri_ortak/agri_ortak.dart';
 
 /// Duyuru verisine erişim sözleşmesi.
-///
-/// Bu aşamada yalnızca [MockAnnouncementRepository] kullanılır; ileride
-/// gerçek API ile çalışan bir sınıf aynı arayüzü uygulayarak eklenebilir.
 abstract interface class AnnouncementRepository {
   /// Duyuruları yeniden eskiye sıralı döndürür.
   Future<List<Announcement>> fetchAll();
@@ -13,7 +10,42 @@ abstract interface class AnnouncementRepository {
   Future<Announcement?> findById(String id);
 }
 
-/// Tasarım dosyasındaki örnek içerikleri döndüren sahte veri kaynağı.
+/// Duyuruları belediye API'sinden okur.
+class ApiAnnouncementRepository implements AnnouncementRepository {
+  const ApiAnnouncementRepository(this._api);
+
+  static const String _path = '/api/announcements';
+
+  final ApiClient _api;
+
+  @override
+  Future<List<Announcement>> fetchAll() => _fetch();
+
+  @override
+  Future<List<Announcement>> fetchLatest({int limit = 2}) =>
+      _fetch(query: {'limit': '$limit'});
+
+  @override
+  Future<Announcement?> findById(String id) async {
+    try {
+      final Object? json = await _api.send('GET', '$_path/$id');
+      return Announcement.fromJson(json! as Map<String, dynamic>);
+    } on ApiException catch (error) {
+      if (error.isNotFound) return null;
+      rethrow;
+    }
+  }
+
+  Future<List<Announcement>> _fetch({Map<String, String>? query}) async {
+    final Object? json = await _api.send('GET', _path, query: query);
+    return [
+      for (final Object? item in json! as List<dynamic>)
+        Announcement.fromJson(item! as Map<String, dynamic>),
+    ];
+  }
+}
+
+/// Testlerde kullanılan örnek duyurular.
 class MockAnnouncementRepository implements AnnouncementRepository {
   const MockAnnouncementRepository();
 

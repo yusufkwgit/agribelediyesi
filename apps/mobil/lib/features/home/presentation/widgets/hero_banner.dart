@@ -1,10 +1,9 @@
 import 'dart:async';
 
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/constants/app_dimens.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../news/data/models/news_article.dart';
 import '../providers/home_provider.dart';
 import 'hero_slide.dart';

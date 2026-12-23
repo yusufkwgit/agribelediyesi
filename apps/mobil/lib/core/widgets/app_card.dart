@@ -1,7 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../constants/app_dimens.dart';
-import '../theme/app_palette.dart';
 
 /// Tema yüzey renginde (açık temada beyaz), ince kenarlıklı ve dokunulabilir standart kart.
 ///

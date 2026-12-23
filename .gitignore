@@ -9,3 +9,20 @@ TestResults/
 appsettings.Local.json
 
 *.log
+
+# Gizli dosyalar ve imza anahtarları
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.jks
+*.keystore
+key.properties
+.claude/settings.local.json
+
+# Derleme çıktıları ve paketler
+build/
+.dart_tool/
+node_modules/

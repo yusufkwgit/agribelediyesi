@@ -1,7 +1,7 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../core/constants/app_dimens.dart';
 import '../../../../core/widgets/info_bar.dart';
 import '../../../../core/widgets/navigation_tile.dart';
 import '../../../../core/widgets/section_header.dart';

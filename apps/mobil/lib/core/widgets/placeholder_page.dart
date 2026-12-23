@@ -1,7 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../constants/app_dimens.dart';
-import '../theme/app_palette.dart';
 import 'icon_box.dart';
 
 /// Henüz geliştirilmemiş ekranlar için ortak yer tutucu sayfa.

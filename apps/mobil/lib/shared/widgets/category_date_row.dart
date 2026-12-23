@@ -1,8 +1,7 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/constants/app_dimens.dart';
 import '../../core/widgets/status_badge.dart';
-import '../utils/date_formatter.dart';
 
 /// Duyuru, haber ve etkinlik kartlarındaki kategori etiketi + tarih satırı.
 class CategoryDateRow extends StatelessWidget {

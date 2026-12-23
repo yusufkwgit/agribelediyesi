@@ -1,6 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_dimens.dart';
 import '../../../../core/widgets/icon_box.dart';
 import '../../../../shared/utils/number_formatter.dart';
 import '../../data/models/city_place.dart';

@@ -1,5 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
+
 import '../../../../shared/providers/loadable_provider.dart';
-import '../../../../shared/utils/search_text.dart';
 import '../../data/models/bus_line.dart';
 import '../../data/models/bus_timetable.dart';
 import '../../data/repositories/transport_repository.dart';

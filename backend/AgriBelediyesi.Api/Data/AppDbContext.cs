@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AgriBelediyesi.Api.Data;
 
@@ -8,6 +9,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser>(options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
+        configuration.Properties<DateTime>().HaveConversion<UtcConverter>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -21,6 +26,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             token.HasIndex(t => t.TokenHash).IsUnique();
             token.HasIndex(t => t.SessionId);
             token.HasOne(t => t.User).WithMany().HasForeignKey(t => t.UserId);
+        });
+
+        builder.Entity<Announcement>(announcement =>
+        {
+            announcement.Property(a => a.Title).HasMaxLength(200);
+            announcement.Property(a => a.Summary).HasMaxLength(500);
+            announcement.Property(a => a.Category).HasConversion<string>().HasMaxLength(30);
+            announcement.HasIndex(a => new { a.IsPublished, a.PublishedAt });
         });
 
         // Kimlikler sabit olmalı; aksi halde her migration rolleri değiştirir.
@@ -37,4 +50,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         NormalizedName = name.ToUpperInvariant(),
         ConcurrencyStamp = id,
     };
+
+    /// <summary>
+    /// SQL Server saat dilimini saklamaz. Okunan değer UTC işaretlenir ki JSON'da
+    /// sonuna "Z" gelsin ve istemciler doğru yerel saati göstersin.
+    /// </summary>
+    private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(
+        value => value,
+        value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
 }

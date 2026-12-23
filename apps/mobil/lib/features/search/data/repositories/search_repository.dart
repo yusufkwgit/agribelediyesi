@@ -1,9 +1,7 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../shared/utils/date_formatter.dart';
-import '../../../../shared/utils/search_text.dart';
-import '../../../announcements/data/models/announcement.dart';
 import '../../../announcements/data/repositories/announcement_repository.dart';
 import '../../../city_guide/data/models/city_place.dart';
 import '../../../city_guide/data/repositories/city_guide_repository.dart';

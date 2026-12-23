@@ -1,12 +1,10 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/constants/app_dimens.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/status_badge.dart';
-import '../../../../shared/utils/date_formatter.dart';
 import '../../../../shared/utils/phone_launcher.dart';
 import '../../../mayor/data/mayor_content.dart';
 import '../../../news/data/models/news_article.dart';

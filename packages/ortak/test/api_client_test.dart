@@ -1,0 +1,86 @@
+import 'dart:convert';
+
+import 'package:agri_ortak/agri_ortak.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+ApiClient clientReturning(int status, String body) => ApiClient(
+      baseUrl: Uri.parse('http://api.test'),
+      httpClient: MockClient(
+        (_) async => http.Response.bytes(utf8.encode(body), status),
+      ),
+    );
+
+Matcher failsWith(String message, int? status) => throwsA(
+      isA<ApiException>()
+          .having((e) => e.message, 'message', message)
+          .having((e) => e.statusCode, 'statusCode', status),
+    );
+
+void main() {
+  test('istek adresi, token ve gövde doğru kurulur', () async {
+    late http.Request sent;
+    final ApiClient client = ApiClient(
+      baseUrl: Uri.parse('http://api.test:5099'),
+      httpClient: MockClient((request) async {
+        sent = request;
+        return http.Response('', 204);
+      }),
+    );
+
+    final Object? result = await client.send(
+      'POST',
+      '/api/x',
+      query: {'limit': '2'},
+      body: {'ad': 'Ağrı'},
+      accessToken: 'abc',
+    );
+
+    expect(result, isNull);
+    expect(sent.url.toString(), 'http://api.test:5099/api/x?limit=2');
+    expect(sent.headers['Authorization'], 'Bearer abc');
+    expect(jsonDecode(utf8.decode(sent.bodyBytes)), {'ad': 'Ağrı'});
+  });
+
+  test('hata yanıtları okunur mesaja çevrilir', () async {
+    await expectLater(
+      clientReturning(400, '{"errors":{"Title":["Başlık zorunludur."]}}')
+          .send('GET', '/'),
+      failsWith('Başlık zorunludur.', 400),
+    );
+    await expectLater(
+      clientReturning(401, '{"detail":"Şifre hatalı."}').send('GET', '/'),
+      failsWith('Şifre hatalı.', 401),
+    );
+    await expectLater(
+      clientReturning(502, '<html>').send('GET', '/'),
+      failsWith('Bir sorun oluştu. Lütfen tekrar deneyin.', 502),
+    );
+  });
+
+  test('sunucuya ulaşılamazsa durum kodu olmaz', () async {
+    final ApiClient client = ApiClient(
+      baseUrl: Uri.parse('http://api.test'),
+      httpClient: MockClient((_) => throw http.ClientException('yok')),
+    );
+    await expectLater(
+      client.send('GET', '/'),
+      failsWith('Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.', null),
+    );
+  });
+
+  test('duyuru JSON verisinden okunur, tarih yerel saate çevrilir', () {
+    final Announcement item = Announcement.fromJson(const {
+      'id': '1',
+      'title': 'Başlık',
+      'summary': 'Özet',
+      'category': 'zoning',
+      'publishedAt': '2026-12-17T09:30:00Z',
+    });
+    expect(item.category, AnnouncementCategory.zoning);
+    expect(item.content, isEmpty);
+    expect(item.publishedAt.isUtc, isFalse);
+    expect(item.publishedAt.toUtc(), DateTime.utc(2026, 12, 17, 9, 30));
+  });
+}

@@ -1,8 +1,7 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/app_constants.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_palette.dart';
 
 /// Daire içinde belediye logosu.
 class AppLogo extends StatelessWidget {

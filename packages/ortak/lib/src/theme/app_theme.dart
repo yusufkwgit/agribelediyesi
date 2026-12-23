@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../constants/app_dimens.dart';
+import 'app_dimens.dart';
 import 'app_colors.dart';
 import 'app_palette.dart';
 import 'app_text_styles.dart';
@@ -54,6 +54,7 @@ abstract final class AppTheme {
   }
 
   static ThemeData _build(Brightness brightness, AppPalette p) {
+    final bool isDark = brightness == Brightness.dark;
     final TextTheme textTheme = _textTheme(p);
     final RoundedRectangleBorder buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -117,6 +118,7 @@ abstract final class AppTheme {
         hintStyle: AppTextStyles.bodyMedium.copyWith(
           color: p.textSecondary,
         ),
+        floatingLabelStyle: TextStyle(color: p.brandText),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
@@ -162,9 +164,16 @@ abstract final class AppTheme {
       switchTheme: SwitchThemeData(
         trackOutlineColor: WidgetStateProperty.all(p.border),
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.navyDark,
+        backgroundColor: isDark ? p.surfaceHigh : AppColors.navyDark,
+        contentTextStyle: AppTextStyles.bodyMedium.copyWith(
+          color: AppColors.white,
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: p.brand,
+        foregroundColor: p.onBrand,
       ),
     );
   }

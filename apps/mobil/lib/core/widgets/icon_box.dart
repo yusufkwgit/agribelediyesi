@@ -1,7 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../constants/app_dimens.dart';
-import '../theme/app_palette.dart';
 
 /// Açık mavi (koyu temada koyu mavi) zemin üzerinde ikon gösteren kare kutu.
 class IconBox extends StatelessWidget {

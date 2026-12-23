@@ -1,5 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
+
 import '../../../../shared/providers/loadable_provider.dart';
-import '../../../../shared/utils/search_text.dart';
 import '../../data/models/city_guide.dart';
 import '../../data/models/city_place.dart';
 import '../../data/repositories/city_guide_repository.dart';

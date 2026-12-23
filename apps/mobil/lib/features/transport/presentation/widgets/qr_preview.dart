@@ -1,8 +1,7 @@
 import 'dart:math';
 
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
-
-import '../../../../core/theme/app_colors.dart';
 
 /// QR koda benzeyen temsili desen. Gerçek bir QR kodu üretmez ve okutulamaz;
 /// aynı [data] için her zaman aynı desen çizilir.

@@ -1,6 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../../announcements/data/models/announcement.dart';
 import '../../../announcements/data/repositories/announcement_repository.dart';
 import '../../../news/data/models/news_article.dart';
 import '../../../news/data/repositories/news_repository.dart';

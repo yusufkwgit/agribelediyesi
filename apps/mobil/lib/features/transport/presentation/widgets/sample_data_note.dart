@@ -1,6 +1,5 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
-
-import '../../../../core/constants/app_dimens.dart';
 
 /// Gösterilen ulaşım bilgilerinin gerçek olmadığını belirten not.
 class SampleDataNote extends StatelessWidget {

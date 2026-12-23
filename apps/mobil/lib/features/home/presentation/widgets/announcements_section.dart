@@ -1,9 +1,9 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../core/constants/app_dimens.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../announcements/presentation/widgets/announcement_tile.dart';
@@ -30,6 +30,11 @@ class AnnouncementsSection extends StatelessWidget {
           '${provider.errorMessage} Tekrar denemek için dokunun.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
+      );
+    } else if (provider.announcements.isEmpty) {
+      content = Text(
+        'Henüz duyuru bulunmuyor.',
+        style: Theme.of(context).textTheme.bodySmall,
       );
     } else {
       content = Column(

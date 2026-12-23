@@ -1,10 +1,7 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_dimens.dart';
-import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/icon_box.dart';
-import '../../../../shared/utils/date_formatter.dart';
 import '../../../../shared/utils/number_formatter.dart';
 import '../../data/models/transport_card.dart';
 

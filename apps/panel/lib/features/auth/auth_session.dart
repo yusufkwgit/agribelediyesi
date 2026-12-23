@@ -1,0 +1,124 @@
+import 'package:agri_ortak/agri_ortak.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../platform/platform.dart';
+import 'panel_user.dart';
+
+enum AuthStatus { restoring, unreachable, signedOut, signedIn }
+
+/// Oturumu yönetir ve yetkili API isteklerini gönderir.
+///
+/// Access token yalnızca bellekte durur. Süresi dolunca bir kez yenilenir ve
+/// istek tekrarlanır; yenilenemezse giriş ekranına dönülür.
+class AuthSession extends ChangeNotifier {
+  AuthSession({required ApiClient api, required TokenStore tokenStore})
+      : _api = api,
+        _store = tokenStore;
+
+  final ApiClient _api;
+  final TokenStore _store;
+
+  AuthStatus _status = AuthStatus.restoring;
+  PanelUser? _user;
+  String? _accessToken;
+  Future<void>? _refreshing;
+
+  AuthStatus get status => _status;
+  PanelUser? get user => _user;
+
+  /// Uygulama açılışında önceki oturumu sürdürür.
+  Future<void> restore() async {
+    _setStatus(AuthStatus.restoring);
+    try {
+      await _refresh();
+    } on ApiException catch (error) {
+      if (!error.isUnauthorized) _setStatus(AuthStatus.unreachable);
+    }
+  }
+
+  Future<void> login(String email, String password) async {
+    final Object? json = await _api.send(
+      'POST',
+      '/api/auth/login',
+      body: {
+        'email': email,
+        'password': password,
+        'useCookie': _store.usesCookie,
+      },
+    );
+    await _accept(json);
+  }
+
+  /// Sunucudaki oturum kapatılamazsa istisna fırlatır ve oturum açık kalır.
+  Future<void> logout() async {
+    try {
+      await _refreshing;
+    } on ApiException {
+      // Oturum zaten kapanmış olabilir.
+    }
+    await _api.send(
+      'POST',
+      '/api/auth/logout',
+      body: {'refreshToken': await _store.read()},
+    );
+    await _signOut();
+  }
+
+  /// Oturum açmış kullanıcı adına istek gönderir.
+  Future<Object?> send(String method, String path, {Object? body}) async {
+    final String? token = _accessToken;
+    try {
+      return await _api.send(method, path, body: body, accessToken: token);
+    } on ApiException catch (error) {
+      if (!error.isUnauthorized) rethrow;
+    }
+    // Bu istek sürerken başka bir istek token'ı yenilemiş olabilir.
+    if (token == _accessToken) await _refresh();
+    return _api.send(method, path, body: body, accessToken: _accessToken);
+  }
+
+  /// Eşzamanlı çağrılar tek bir yenilemeyi bekler.
+  Future<void> _refresh() => _refreshing ??=
+      runExclusive(_requestRefresh).whenComplete(() => _refreshing = null);
+
+  Future<void> _requestRefresh() async {
+    final String? token = await _store.read();
+    if (token == null && !_store.usesCookie) {
+      await _signOut();
+      throw const ApiException('Oturum yok.', statusCode: 401);
+    }
+    try {
+      await _accept(
+        await _api.send(
+          'POST',
+          '/api/auth/refresh',
+          body: {'refreshToken': token},
+        ),
+      );
+    } on ApiException catch (error) {
+      if (error.isUnauthorized) await _signOut();
+      rethrow;
+    }
+  }
+
+  Future<void> _accept(Object? json) async {
+    final Map<String, dynamic> data = json! as Map<String, dynamic>;
+    final String? refreshToken = data['refreshToken'] as String?;
+    if (refreshToken != null) await _store.write(refreshToken);
+    _accessToken = data['accessToken'] as String;
+    _user = PanelUser.fromJson(data['user'] as Map<String, dynamic>);
+    _setStatus(AuthStatus.signedIn);
+  }
+
+  Future<void> _signOut() async {
+    await _store.clear();
+    _accessToken = null;
+    _user = null;
+    _setStatus(AuthStatus.signedOut);
+  }
+
+  void _setStatus(AuthStatus status) {
+    _status = status;
+    notifyListeners();
+  }
+}

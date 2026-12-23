@@ -35,14 +35,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         HandleCookies = false,
     });
 
-    public async Task<string> CreateUserAsync(bool isActive = true)
+    public async Task<string> CreateUserAsync(bool isActive = true, string? role = null)
     {
         using var scope = Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var email = $"{Guid.NewGuid():N}@agri.test";
-        var result = await users.CreateAsync(
-            new AppUser { UserName = email, Email = email, FullName = "Test", IsActive = isActive }, Password);
-        Assert.True(result.Succeeded);
+        var user = new AppUser { UserName = email, Email = email, FullName = "Test", IsActive = isActive };
+        Assert.True((await users.CreateAsync(user, Password)).Succeeded);
+        if (role is not null) Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
         return email;
     }
 

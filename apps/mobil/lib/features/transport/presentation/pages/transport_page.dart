@@ -1,10 +1,8 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../core/constants/app_dimens.dart';
-import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/app_text_styles.dart';
 import '../../../../shared/widgets/module_page.dart';
 import '../../data/repositories/transport_repository.dart';
 import '../providers/card_lookup_provider.dart';

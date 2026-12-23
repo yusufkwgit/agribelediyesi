@@ -1,7 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_dimens.dart';
-import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../data/models/city_image.dart';
 import '../../data/models/city_topic.dart';
