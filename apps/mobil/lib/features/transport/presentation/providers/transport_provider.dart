@@ -1,39 +1,25 @@
 import 'package:agri_ortak/agri_ortak.dart';
 
 import '../../../../shared/providers/loadable_provider.dart';
-import '../../data/models/bus_line.dart';
-import '../../data/models/bus_timetable.dart';
-import '../../data/repositories/transport_repository.dart';
+import '../../data/repositories/bus_route_repository.dart';
 
-/// Hat listesi, hat araması ve sefer saatleri seçimlerinin durumu.
-class TransportProvider extends LoadableProvider<List<BusLine>> {
-  TransportProvider({required TransportRepository transportRepository})
-      : _transportRepository = transportRepository;
+/// Hat listesi ve hat aramasının durumu.
+class TransportProvider extends LoadableProvider<List<BusRouteSummary>> {
+  TransportProvider({required BusRouteRepository busRouteRepository})
+      : _busRouteRepository = busRouteRepository;
 
-  final TransportRepository _transportRepository;
+  final BusRouteRepository _busRouteRepository;
   String _query = '';
-  String? _selectedLineId;
-  ServiceDay _day = ServiceDay.weekday;
 
-  List<BusLine> get lines => data ?? const [];
-  ServiceDay get day => _day;
+  bool get isSearching => SearchText.normalize(_query).isNotEmpty;
 
-  /// Hat kodu, hat adı veya durak adı aramayla eşleşen hatlar.
-  List<BusLine> get visibleLines {
+  /// Hat numarası, adı, uçları veya durak adı aramayla eşleşen hatlar.
+  List<BusRouteSummary> get visibleRoutes {
     final String query = SearchText.normalize(_query);
-    if (query.isEmpty) return lines;
     return [
-      for (final BusLine line in lines)
-        if (_matches(line, query)) line,
+      for (final BusRouteSummary route in data ?? const [])
+        if (_matches(route, query)) route,
     ];
-  }
-
-  /// Sefer saatleri gösterilen hat; seçim yapılmadıysa ilk hattır.
-  BusLine? get selectedLine {
-    for (final BusLine line in lines) {
-      if (line.id == _selectedLineId) return line;
-    }
-    return lines.firstOrNull;
   }
 
   void search(String query) {
@@ -42,27 +28,16 @@ class TransportProvider extends LoadableProvider<List<BusLine>> {
     notifyListeners();
   }
 
-  void selectLine(BusLine line) {
-    if (line.id == _selectedLineId) return;
-    _selectedLineId = line.id;
-    notifyListeners();
-  }
-
-  void selectDay(ServiceDay day) {
-    if (day == _day) return;
-    _day = day;
-    notifyListeners();
-  }
-
-  static bool _matches(BusLine line, String query) =>
-      SearchText.normalize('${line.code} ${line.name}').contains(query) ||
-      line.stops.any(
-        (stop) => SearchText.normalize(stop.name).contains(query),
-      );
+  static bool _matches(BusRouteSummary route, String query) => [
+        '${route.code} ${route.name}',
+        route.startPoint,
+        route.endPoint,
+        ...route.stopNames,
+      ].any((text) => SearchText.normalize(text).contains(query));
 
   @override
   String get loadErrorMessage => 'Otobüs hatları yüklenemedi.';
 
   @override
-  Future<List<BusLine>> fetch() => _transportRepository.fetchLines();
+  Future<List<BusRouteSummary>> fetch() => _busRouteRepository.fetchRoutes();
 }

@@ -9,14 +9,34 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../contacts/data/contacts_content.dart';
 import '../../../contacts/data/models/contact_entry.dart';
 import '../../../contacts/presentation/widgets/hotline_card.dart';
-import '../../data/models/citizen_request.dart';
 import '../providers/white_desk_provider.dart';
-import '../widgets/prototype_notice.dart';
 import '../widgets/request_tile.dart';
 
-/// "Beyaz Masa" sekmesi: hızlı arama, yeni talep ve kullanıcının talepleri.
-class WhiteDeskPage extends StatelessWidget {
+/// "Beyaz Masa" sekmesi: hızlı arama, yeni talep ve taleplerin takibi.
+class WhiteDeskPage extends StatefulWidget {
   const WhiteDeskPage({super.key});
+
+  @override
+  State<WhiteDeskPage> createState() => _WhiteDeskPageState();
+}
+
+class _WhiteDeskPageState extends State<WhiteDeskPage> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Uygulamaya dönünce durumlar güncel görünsün.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => context.read<WhiteDeskProvider>().load(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +51,6 @@ class WhiteDeskPage extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.pageMargin),
           children: [
-            const PrototypeNotice(),
-            const SizedBox(height: AppSpacing.lg),
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,16 +85,94 @@ class WhiteDeskPage extends StatelessWidget {
                 errorMessage: provider.errorMessage,
                 emptyMessage: 'Henüz talebiniz bulunmuyor.',
                 onRetry: provider.load,
-              )
-            else
-              for (final CitizenRequest item in requests)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: RequestTile(request: item),
-                ),
+              ),
+            for (final CitizenRequest item in requests)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: RequestTile(request: item),
+              ),
+            const SizedBox(height: AppSpacing.xl),
+            const SectionHeader(title: 'Takip Koduyla Sorgula'),
+            const SizedBox(height: AppSpacing.md),
+            const _TrackingForm(),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Başka cihazdan gönderilmiş talebi koduyla açar.
+class _TrackingForm extends StatefulWidget {
+  const _TrackingForm();
+
+  @override
+  State<_TrackingForm> createState() => _TrackingFormState();
+}
+
+class _TrackingFormState extends State<_TrackingForm> {
+  final TextEditingController _code = TextEditingController();
+  bool _isLoading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _track() async {
+    if (_isLoading) return;
+    final String code = _code.text.trim();
+    if (code.isEmpty) {
+      setState(() => _error = 'Takip kodunu yazın.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final CitizenRequest request =
+          await context.read<WhiteDeskProvider>().track(code);
+      if (!mounted) return;
+      _code.clear();
+      context.push(AppRoutes.whiteDeskRequest(request.trackingCode));
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey<String>('tracking-code'),
+            controller: _code,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.characters,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _track(),
+            decoration: InputDecoration(
+              hintText: 'BM-XXXXX-XXXXX',
+              errorText: _error,
+              errorMaxLines: 3,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        FilledButton(
+          onPressed: _isLoading ? null : _track,
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+          child: const Text('Sorgula'),
+        ),
+      ],
     );
   }
 }

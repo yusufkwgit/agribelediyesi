@@ -96,19 +96,30 @@ class PanelScaffold extends StatelessWidget {
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  NavigationRail(
-                    backgroundColor: context.palette.surface,
-                    labelType: NavigationRailLabelType.all,
-                    selectedIndex: selected,
-                    onDestinationSelected: (index) =>
-                        context.go(sections[index].route),
-                    destinations: [
-                      for (final PanelSection section in sections)
-                        NavigationRailDestination(
-                          icon: Icon(section.icon),
-                          label: Text(section.label),
+                  // Bölümler kısa pencereye sığmayabilir.
+                  LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minHeight: constraints.maxHeight),
+                        child: IntrinsicHeight(
+                          child: NavigationRail(
+                            backgroundColor: context.palette.surface,
+                            labelType: NavigationRailLabelType.all,
+                            selectedIndex: selected,
+                            onDestinationSelected: (index) =>
+                                context.go(sections[index].route),
+                            destinations: [
+                              for (final PanelSection section in sections)
+                                NavigationRailDestination(
+                                  icon: Icon(section.icon),
+                                  label: Text(section.label),
+                                ),
+                            ],
+                          ),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                   const VerticalDivider(width: 1),
                   Expanded(child: body),
@@ -220,10 +231,16 @@ class PanelCard extends StatelessWidget {
 
 /// Boş liste veya hata bildirimi.
 class StatusMessage extends StatelessWidget {
-  const StatusMessage({super.key, required this.text, this.onRetry});
+  const StatusMessage({
+    super.key,
+    required this.text,
+    this.onRetry,
+    this.retryLabel = 'Tekrar dene',
+  });
 
   final String text;
   final VoidCallback? onRetry;
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +254,7 @@ class StatusMessage extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             OutlinedButton(
               onPressed: onRetry,
-              child: const Text('Tekrar dene'),
+              child: Text(retryLabel),
             ),
           ],
         ],

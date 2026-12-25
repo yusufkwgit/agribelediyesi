@@ -16,12 +16,16 @@ public static class AppPolicies
     public const string ManageContent = "ManageContent";
     public const string ManageUsers = "ManageUsers";
 
+    /// <summary>Vatandaş talepleri; kişisel veri içerdiğinden basına kapalıdır.</summary>
+    public const string ManageRequests = "ManageRequests";
+
     public static IServiceCollection AddAppPolicies(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
             .AddPolicy(SignedIn, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(ManageContent, policy => Ready(policy).RequireRole(AppRoles.Admin, AppRoles.Press))
             .AddPolicy(ManageUsers, policy => Ready(policy).RequireRole(AppRoles.Admin))
+            .AddPolicy(ManageRequests, policy => Ready(policy).RequireRole(AppRoles.Admin, AppRoles.WhiteDesk))
             .SetDefaultPolicy(Ready(new AuthorizationPolicyBuilder()).Build())
             // Açıkça [AllowAnonymous] denmeyen her uç giriş ister.
             .SetFallbackPolicy(Ready(new AuthorizationPolicyBuilder()).Build());

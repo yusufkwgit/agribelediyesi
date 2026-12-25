@@ -20,7 +20,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string UploadsPath { get; } = Path.Combine(Path.GetTempPath(), $"agri-test-{Guid.NewGuid():N}");
 
+    public string PrivateUploadsPath => $"{UploadsPath}-ozel";
+
     protected virtual int LoginPerMinute => 1000;
+    protected virtual int RequestsPerMinute => 1000;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -32,6 +35,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Admin:Email", AdminEmail);
         builder.UseSetting("Admin:Password", Password);
         builder.UseSetting("RateLimit:LoginPerMinute", LoginPerMinute.ToString());
+        builder.UseSetting("RateLimit:RequestsPerMinute", RequestsPerMinute.ToString());
+        builder.UseSetting("RateLimit:TrackingPerMinute", RequestsPerMinute.ToString());
     }
 
     // Cookie'nin Secure olması nedeniyle https; cookie'ler testlerde elle taşınır.
@@ -80,10 +85,12 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await WithDbAsync(db => db.Database.EnsureDeletedAsync());
         await base.DisposeAsync();
         Directory.Delete(UploadsPath, recursive: true);
+        Directory.Delete(PrivateUploadsPath, recursive: true);
     }
 }
 
 public class StrictLoginFactory : ApiFactory
 {
     protected override int LoginPerMinute => 2;
+    protected override int RequestsPerMinute => 2;
 }

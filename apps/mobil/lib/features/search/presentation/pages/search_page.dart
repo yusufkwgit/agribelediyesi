@@ -18,7 +18,7 @@ import '../../../news/data/repositories/news_repository.dart';
 import '../../../obituaries/data/repositories/obituary_repository.dart';
 import '../../../pharmacies/data/repositories/pharmacy_repository.dart';
 import '../../../tenders/data/repositories/tender_repository.dart';
-import '../../../transport/data/repositories/transport_repository.dart';
+import '../../../transport/data/repositories/bus_route_repository.dart';
 import '../../data/models/search_result.dart';
 import '../../data/repositories/search_repository.dart';
 import '../providers/search_provider.dart';
@@ -41,7 +41,7 @@ class SearchPage extends StatelessWidget {
           newsRepository: context.read<NewsRepository>(),
           obituaryRepository: context.read<ObituaryRepository>(),
           pharmacyRepository: context.read<PharmacyRepository>(),
-          transportRepository: context.read<TransportRepository>(),
+          busRouteRepository: context.read<BusRouteRepository>(),
           tenderRepository: context.read<TenderRepository>(),
         ),
       )..search(initialQuery),

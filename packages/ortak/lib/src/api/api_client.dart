@@ -18,14 +18,36 @@ class ApiClient {
   final Uri baseUrl;
   final Duration timeout;
 
-  /// Dosya yüklemelerinde [timeout] yerine geçer.
+  /// Fotoğraf gibi büyük gövdelerde [timeout] yerine geçer.
   final Duration uploadTimeout;
+  static const int _largeBodyBytes = 256 * 1024;
   final http.Client _http;
 
   /// Çözülmüş JSON gövdesini, gövde yoksa `null` döndürür.
   ///
   /// [body] bir [Uint8List] ise ham dosya, değilse JSON olarak gönderilir.
   Future<Object?> send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    String? accessToken,
+  }) async =>
+      _decode(
+        await _request(
+          method,
+          path,
+          query: query,
+          body: body,
+          accessToken: accessToken,
+        ),
+      );
+
+  /// Yetki isteyen görseller gibi JSON olmayan yanıtlar için.
+  Future<Uint8List> fetchBytes(String path, {String? accessToken}) async =>
+      (await _request('GET', path, accessToken: accessToken)).bodyBytes;
+
+  Future<http.Response> _request(
     String method,
     String path, {
     Map<String, String>? query,
@@ -50,20 +72,23 @@ class ApiClient {
 
     final http.Response response;
     try {
-      response = await _http
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(body is Uint8List ? uploadTimeout : timeout);
+      response =
+          await _http.send(request).then(http.Response.fromStream).timeout(
+                request.bodyBytes.length > _largeBodyBytes
+                    ? uploadTimeout
+                    : timeout,
+              );
     } on Exception {
       throw const ApiException(
         'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.',
       );
     }
 
-    final Object? json = _decode(response);
-    if (response.statusCode >= 200 && response.statusCode < 300) return json;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response;
+    }
     throw ApiException(
-      _errorMessage(response.statusCode, json),
+      _errorMessage(response.statusCode, _decode(response)),
       statusCode: response.statusCode,
     );
   }

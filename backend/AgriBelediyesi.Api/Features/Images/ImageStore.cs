@@ -20,18 +20,45 @@ public partial class ImageStore
     {
         Folder = Path.GetFullPath(config["Uploads:Path"] ?? "uploads", environment.ContentRootPath);
         Directory.CreateDirectory(Folder);
+        PrivateFolder = $"{Path.TrimEndingDirectorySeparator(Folder)}-ozel";
+        Directory.CreateDirectory(PrivateFolder);
     }
 
+    /// <summary>İçerik görselleri; <see cref="UrlPrefix"/> altında herkese açık sunulur.</summary>
     public string Folder { get; }
+
+    /// <summary>
+    /// Vatandaşların gönderdiği fotoğraflar. <see cref="Folder"/> içindeki her dosya herkese
+    /// açık olduğundan onun yanındadır, içinde değil.
+    /// </summary>
+    public string PrivateFolder { get; }
 
     /// <summary>Görselin adresini, içerik desteklenen bir görsel değilse <c>null</c> döndürür.</summary>
     public async Task<string?> SaveAsync(byte[] upload)
     {
+        var name = await WriteAsync(Folder, upload);
+        return name is null ? null : $"{UrlPrefix}/{name}";
+    }
+
+    /// <summary>Dosya adını, içerik desteklenen bir görsel değilse <c>null</c> döndürür.</summary>
+    public Task<string?> SavePrivateAsync(byte[] upload) => WriteAsync(PrivateFolder, upload);
+
+    /// <summary>Dosya yoksa <c>null</c> döndürür.</summary>
+    public Stream? OpenPrivate(string name)
+    {
+        var path = Path.Combine(PrivateFolder, name);
+        return File.Exists(path) ? File.OpenRead(path) : null;
+    }
+
+    public void DeletePrivate(string name) => File.Delete(Path.Combine(PrivateFolder, name));
+
+    private static async Task<string?> WriteAsync(string folder, byte[] upload)
+    {
         var jpeg = Normalize(upload);
         if (jpeg is null) return null;
         var name = $"{Guid.NewGuid():N}.jpg";
-        await File.WriteAllBytesAsync(Path.Combine(Folder, name), jpeg);
-        return $"{UrlPrefix}/{name}";
+        await File.WriteAllBytesAsync(Path.Combine(folder, name), jpeg);
+        return name;
     }
 
     public bool Exists(string url) => PathOf(url) is { } path && File.Exists(path);

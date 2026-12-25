@@ -4,14 +4,15 @@ import 'package:provider/provider.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../shared/widgets/module_page.dart';
+import '../../data/repositories/bus_route_repository.dart';
 import '../../data/repositories/transport_repository.dart';
 import '../providers/card_lookup_provider.dart';
 import '../providers/transport_provider.dart';
 import '../widgets/card_section.dart';
 import '../widgets/lines_section.dart';
-import '../widgets/timetable_section.dart';
 
-/// Otobüs Güzergahları ekranı: hatlar, sefer saatleri ve kart bakiyesi.
+/// Otobüs Güzergahları ekranı: hatlar ve kart bakiyesi. Sefer saatleri hattın
+/// detayındadır.
 class TransportPage extends StatelessWidget {
   const TransportPage({super.key});
 
@@ -21,7 +22,7 @@ class TransportPage extends StatelessWidget {
       providers: [
         ChangeNotifierProvider<TransportProvider>(
           create: (context) => TransportProvider(
-            transportRepository: context.read<TransportRepository>(),
+            busRouteRepository: context.read<BusRouteRepository>(),
           )..load(),
         ),
         ChangeNotifierProvider<CardLookupProvider>(
@@ -45,8 +46,7 @@ class _TransportView extends StatefulWidget {
 class _TransportViewState extends State<_TransportView>
     with SingleTickerProviderStateMixin {
   static const List<(String, Widget)> _sections = [
-    ('Hatlar & Güzergah', LinesSection()),
-    ('Sefer Saatleri', TimetableSection()),
+    ('Hatlar & Seferler', LinesSection()),
     ('Bakiye', CardSection()),
   ];
 

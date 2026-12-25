@@ -26,6 +26,10 @@ tutulur ve Git'e girmez. Canlıda `Uploads:Path` ile uygulama klasörünün dı�
 yer verin (yeni sürüm yüklenirken silinmesin) ve bu klasörü veritabanıyla birlikte
 yedekleyin.
 
+Beyaz Masa fotoğrafları herkese açık sunulmaz; aynı yerdeki `uploads-ozel` klasöründe
+(`Uploads:Path` değerinin sonuna `-ozel` eklenir) durur. Kişisel veri içerebilen bu
+klasörü web sunucusundan yayımlamayın, yedeğini de erişimi sınırlı bir yerde tutun.
+
 ## Canlı veritabanı: migration ve seed sırası
 
 API canlıda migration çalıştırmaz. Sıra önemlidir:

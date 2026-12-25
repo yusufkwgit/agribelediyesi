@@ -1,32 +1,33 @@
+import 'package:agri_ortak/agri_ortak.dart';
+
 import '../../../../shared/providers/loadable_provider.dart';
-import '../../data/models/citizen_request.dart';
 import '../../data/repositories/white_desk_repository.dart';
 
-/// Beyaz Masa ekranlarının ortak durumu: kullanıcının talepleri ve gönderim.
+/// Beyaz Masa ekranlarının ortak durumu: izlenen talepler, sorgu ve gönderim.
 class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
   WhiteDeskProvider({required WhiteDeskRepository whiteDeskRepository})
       : _whiteDeskRepository = whiteDeskRepository;
 
   final WhiteDeskRepository _whiteDeskRepository;
+  final Map<String, CitizenRequest> _byCode = {};
 
-  List<CitizenRequest> get requests => data ?? const [];
+  /// En yeni talep önce gelir.
+  List<CitizenRequest> get requests => _byCode.values.toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-  CitizenRequest? findByTrackingNumber(String trackingNumber) {
-    for (final CitizenRequest item in requests) {
-      if (item.trackingNumber == trackingNumber) return item;
-    }
-    return null;
-  }
+  CitizenRequest? findByCode(String code) => _byCode[code];
 
-  /// Talebi kaydedip listeyi yeniler; kaydedilemezse `null` döner.
-  Future<CitizenRequest?> submit(RequestDetails details) async {
-    final CitizenRequest request;
-    try {
-      request = await _whiteDeskRepository.submit(details);
-    } on Exception {
-      return null;
-    }
-    await load();
+  /// Talebin güncel hâlini sorgular; başarısızlıkta [ApiException] atar.
+  Future<CitizenRequest> track(String code) async =>
+      _keep(await _whiteDeskRepository.track(code));
+
+  /// Talebi gönderir; başarısızlıkta [ApiException] atar.
+  Future<CitizenRequest> submit(NewRequest request) async =>
+      _keep(await _whiteDeskRepository.submit(request));
+
+  CitizenRequest _keep(CitizenRequest request) {
+    _byCode[request.trackingCode] = request;
+    notifyListeners();
     return request;
   }
 
@@ -34,5 +35,12 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
   String get loadErrorMessage => 'Talepleriniz yüklenemedi.';
 
   @override
-  Future<List<CitizenRequest>> fetch() => _whiteDeskRepository.fetchRequests();
+  Future<List<CitizenRequest>> fetch() async {
+    final List<CitizenRequest> items =
+        await _whiteDeskRepository.fetchRequests();
+    _byCode
+      ..clear()
+      ..addAll({for (final item in items) item.trackingCode: item});
+    return items;
+  }
 }

@@ -14,7 +14,7 @@ import 'package:agri_belediyesi/features/search/data/repositories/search_reposit
 import 'package:agri_belediyesi/features/search/presentation/providers/search_provider.dart';
 import 'package:agri_belediyesi/features/search/presentation/widgets/search_result_tile.dart';
 import 'package:agri_belediyesi/features/tenders/data/repositories/tender_repository.dart';
-import 'package:agri_belediyesi/features/transport/data/repositories/transport_repository.dart';
+import 'package:agri_belediyesi/features/transport/data/repositories/bus_route_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,7 +53,7 @@ LocalSearchRepository buildRepository({
       newsRepository: const MockNewsRepository(),
       obituaryRepository: const MockObituaryRepository(),
       pharmacyRepository: const MockPharmacyRepository(),
-      transportRepository: const MockTransportRepository(),
+      busRouteRepository: const MockBusRouteRepository(),
       tenderRepository: const MockTenderRepository(),
     );
 

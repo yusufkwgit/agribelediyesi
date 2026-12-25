@@ -59,6 +59,38 @@ void main() {
     expect(sent.bodyBytes, [1, 200]);
   });
 
+  test('görsel baytları okunur, hatası mesaja çevrilir', () async {
+    final ApiClient client = ApiClient(
+      baseUrl: Uri.parse('http://api.test'),
+      httpClient: MockClient(
+        (request) async => request.headers['Authorization'] == 'Bearer a'
+            ? http.Response.bytes([255, 216], 200)
+            : http.Response('', 403),
+      ),
+    );
+    expect(await client.fetchBytes('/f', accessToken: 'a'), [255, 216]);
+    await expectLater(
+      client.fetchBytes('/f'),
+      failsWith('Bu işlem için yetkiniz yok.', 403),
+    );
+  });
+
+  test('talep takip yanıtından okunur', () {
+    final CitizenRequest item = CitizenRequest.fromJson(const {
+      'trackingCode': 'BM-22222-33333',
+      'category': 'lighting',
+      'description': 'Lamba yanmıyor',
+      'neighborhood': 'Abide',
+      'status': 'inceleniyor',
+      'reply': null,
+      'createdAt': '2026-12-25T09:00:00Z',
+      'updatedAt': '2026-12-25T10:00:00Z',
+    });
+    expect(item.status, RequestStatus.inceleniyor);
+    expect(item.reply, isNull);
+    expect(item.updatedAt.toUtc(), DateTime.utc(2026, 12, 25, 10));
+  });
+
   test('haber görselinin adresi API adresiyle tamamlanır', () {
     NewsArticle parse(String? imageUrl) => NewsArticle.fromJson(
           {

@@ -12,7 +12,9 @@ import '../features/news/data/repositories/news_repository.dart';
 import '../features/obituaries/data/repositories/obituary_repository.dart';
 import '../features/pharmacies/data/repositories/pharmacy_repository.dart';
 import '../features/tenders/data/repositories/tender_repository.dart';
+import '../features/transport/data/repositories/bus_route_repository.dart';
 import '../features/transport/data/repositories/transport_repository.dart';
+import '../features/white_desk/data/photo_picker.dart';
 import '../features/white_desk/data/repositories/white_desk_repository.dart';
 import '../features/white_desk/presentation/providers/white_desk_provider.dart';
 import '../shared/providers/theme_provider.dart';
@@ -24,6 +26,7 @@ class AgriBelediyesiApp extends StatefulWidget {
   const AgriBelediyesiApp({
     super.key,
     this.announcementRepository = const MockAnnouncementRepository(),
+    this.busRouteRepository = const MockBusRouteRepository(),
     this.cityGuideRepository = const AssetCityGuideRepository(),
     this.eventRepository = const MockEventRepository(),
     this.newsRepository = const MockNewsRepository(),
@@ -32,11 +35,13 @@ class AgriBelediyesiApp extends StatefulWidget {
     this.transportRepository = const MockTransportRepository(),
     this.tenderRepository = const MockTenderRepository(),
     this.whiteDeskRepository,
+    this.pickPhoto = pickPhotoFromDevice,
     this.router,
     this.initialThemeMode = ThemeMode.light,
   });
 
   final AnnouncementRepository announcementRepository;
+  final BusRouteRepository busRouteRepository;
   final CityGuideRepository cityGuideRepository;
   final EventRepository eventRepository;
   final NewsRepository newsRepository;
@@ -47,6 +52,7 @@ class AgriBelediyesiApp extends StatefulWidget {
 
   /// Verilmezse talepleri bellekte tutan örnek veri kaynağı kullanılır.
   final WhiteDeskRepository? whiteDeskRepository;
+  final PhotoPick pickPhoto;
 
   /// Testlerde farklı başlangıç sayfası vermek için kullanılabilir.
   final GoRouter? router;
@@ -76,6 +82,7 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
         Provider<AnnouncementRepository>.value(
           value: widget.announcementRepository,
         ),
+        Provider<BusRouteRepository>.value(value: widget.busRouteRepository),
         Provider<CityGuideRepository>.value(
           value: widget.cityGuideRepository,
         ),
@@ -85,6 +92,7 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
         Provider<PharmacyRepository>.value(value: widget.pharmacyRepository),
         Provider<TransportRepository>.value(value: widget.transportRepository),
         Provider<TenderRepository>.value(value: widget.tenderRepository),
+        Provider<PhotoPick>.value(value: widget.pickPhoto),
         ChangeNotifierProvider<ThemeProvider>(
           create: (_) => ThemeProvider(initialMode: widget.initialThemeMode),
         ),

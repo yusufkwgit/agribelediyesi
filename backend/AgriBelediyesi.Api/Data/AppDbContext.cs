@@ -16,6 +16,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Obituary> Obituaries => Set<Obituary>();
     public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
     public DbSet<DutyDay> DutyDays => Set<DutyDay>();
+    public DbSet<CitizenRequest> Requests => Set<CitizenRequest>();
+    public DbSet<BusRoute> BusRoutes => Set<BusRoute>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<DateTime>().HaveConversion<UtcConverter>();
@@ -93,6 +95,50 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             day.HasKey(d => d.Date);
             day.HasMany(d => d.Pharmacies).WithMany().UsingEntity("DutyDayPharmacies");
+        });
+
+        builder.Entity<CitizenRequest>(request =>
+        {
+            request.Property(r => r.TrackingCode).HasMaxLength(20);
+            request.Property(r => r.Category).HasConversion<string>().HasMaxLength(30);
+            request.Property(r => r.Description).HasMaxLength(1000);
+            request.Property(r => r.Neighborhood).HasMaxLength(150);
+            request.Property(r => r.LocationNote).HasMaxLength(300);
+            request.Property(r => r.FullName).HasMaxLength(150);
+            request.Property(r => r.Phone).HasMaxLength(20);
+            request.Property(r => r.PhotoFile).HasMaxLength(50);
+            request.Property(r => r.Status).HasConversion<string>().HasMaxLength(30);
+            request.Property(r => r.Reply).HasMaxLength(2000);
+            request.HasIndex(r => r.TrackingCode).IsUnique();
+            request.HasIndex(r => new { r.Status, r.CreatedAt });
+        });
+
+        builder.Entity<BusRoute>(route =>
+        {
+            route.Property(r => r.Code).HasMaxLength(20);
+            route.Property(r => r.Name).HasMaxLength(150);
+            route.Property(r => r.StartPoint).HasMaxLength(150);
+            route.Property(r => r.EndPoint).HasMaxLength(150);
+            route.Property(r => r.Description).HasMaxLength(1000);
+            route.HasIndex(r => r.Code).IsUnique();
+            route.HasMany(r => r.Stops).WithOne().HasForeignKey(s => s.BusRouteId);
+            route.HasMany(r => r.Schedules).WithOne().HasForeignKey(s => s.BusRouteId);
+        });
+
+        builder.Entity<BusStop>(stop =>
+        {
+            stop.ToTable("BusStops");
+            stop.Property(s => s.Name).HasMaxLength(150);
+            stop.Property(s => s.Direction).HasConversion<string>().HasMaxLength(10);
+        });
+
+        builder.Entity<BusSchedule>(schedule =>
+        {
+            schedule.ToTable("BusSchedules");
+            schedule.HasKey(s => new { s.BusRouteId, s.Direction, s.DayType, s.DepartsAt });
+            schedule.Property(s => s.Direction).HasConversion<string>().HasMaxLength(10);
+            schedule.Property(s => s.DayType).HasConversion<string>().HasMaxLength(10);
+            schedule.Property(s => s.DepartsAt).HasPrecision(0);
         });
 
         // Kimlikler sabit olmalı; aksi halde her migration rolleri değiştirir.

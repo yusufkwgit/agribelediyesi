@@ -6,7 +6,6 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
 import '../../../../core/widgets/status_badge.dart';
-import '../../data/models/citizen_request.dart';
 
 /// "Taleplerim" listesindeki talep satırı.
 class RequestTile extends StatelessWidget {
@@ -17,30 +16,29 @@ class RequestTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final RequestDetails details = request.details;
 
     return AppCard(
       onTap: () => context.push(
-        AppRoutes.whiteDeskRequest(request.trackingNumber),
+        AppRoutes.whiteDeskRequest(request.trackingCode),
       ),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         children: [
-          IconBox(icon: details.category.icon),
+          IconBox(icon: request.category.icon),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(details.category.label, style: textTheme.titleMedium),
+                Text(request.category.label, style: textTheme.titleMedium),
                 Text(
-                  details.description,
+                  request.description,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.bodySmall,
                 ),
                 Text(
-                  '${request.trackingNumber} · '
+                  '${request.trackingCode} · '
                   '${DateFormatter.long(request.createdAt)}',
                   style: textTheme.bodySmall,
                 ),
@@ -55,7 +53,7 @@ class RequestTile extends StatelessWidget {
   }
 }
 
-/// Talep durumu etiketi; çözülen talepler yeşildir.
+/// Talep durumu etiketi; çözülen yeşil, reddedilen gri görünür.
 class RequestStatusBadge extends StatelessWidget {
   const RequestStatusBadge({super.key, required this.status});
 
@@ -63,12 +61,18 @@ class RequestStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return status == RequestStatus.resolved
-        ? StatusBadge(
-            label: status.label,
-            backgroundColor: AppColors.success,
-            foregroundColor: AppColors.white,
-          )
-        : StatusBadge(label: status.label);
+    return switch (status) {
+      RequestStatus.cozuldu => StatusBadge(
+          label: status.label,
+          backgroundColor: AppColors.success,
+          foregroundColor: AppColors.white,
+        ),
+      RequestStatus.reddedildi => StatusBadge(
+          label: status.label,
+          backgroundColor: context.palette.surfaceHigh,
+          foregroundColor: context.palette.textSecondary,
+        ),
+      _ => StatusBadge(label: status.label),
+    };
   }
 }

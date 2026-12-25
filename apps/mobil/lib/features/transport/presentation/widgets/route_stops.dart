@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/status_badge.dart';
-import '../../data/models/bus_line.dart';
+import '../../../../shared/utils/map_launcher.dart';
 
 /// Durakları kalkıştan varışa numaralı bir çizgi üzerinde gösterir.
 class RouteStops extends StatelessWidget {
@@ -19,7 +19,7 @@ class RouteStops extends StatelessWidget {
           for (final (int index, BusStop stop) in stops.indexed)
             _StopRow(
               order: index + 1,
-              name: stop.name,
+              stop: stop,
               isFirst: index == 0,
               isLast: index == stops.length - 1,
             ),
@@ -32,7 +32,7 @@ class RouteStops extends StatelessWidget {
 class _StopRow extends StatelessWidget {
   const _StopRow({
     required this.order,
-    required this.name,
+    required this.stop,
     required this.isFirst,
     required this.isLast,
   });
@@ -40,7 +40,7 @@ class _StopRow extends StatelessWidget {
   static const double _markerSize = 28;
 
   final int order;
-  final String name;
+  final BusStop stop;
   final bool isFirst;
   final bool isLast;
 
@@ -89,11 +89,27 @@ class _StopRow extends StatelessWidget {
                 bottom: isLast ? 0 : AppSpacing.xl,
               ),
               child: Text(
-                name,
+                stop.name,
                 style: isTerminal ? textTheme.titleMedium : textTheme.bodyLarge,
               ),
             ),
           ),
+          if (stop.coordinates case final String coordinates)
+            Align(
+              alignment: Alignment.topCenter,
+              child: IconButton(
+                tooltip: 'Yol tarifi',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => MapLauncher.openDirections(
+                  context,
+                  destination: coordinates,
+                ),
+                icon: Icon(
+                  Icons.directions_outlined,
+                  color: palette.accent,
+                ),
+              ),
+            ),
           if (isTerminal) ...[
             const SizedBox(width: AppSpacing.sm),
             Align(

@@ -5,6 +5,7 @@ using System.Threading.RateLimiting;
 using AgriBelediyesi.Api.Data;
 using AgriBelediyesi.Api.Features.Auth;
 using AgriBelediyesi.Api.Features.Images;
+using AgriBelediyesi.Api.Features.Requests;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -84,15 +85,19 @@ builder.Services.AddAppPolicies();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    var perMinute = builder.Configuration.GetValue("RateLimit:LoginPerMinute", 10);
-    options.AddPolicy(AuthController.LoginRateLimit, context =>
-        RateLimitPartition.GetFixedWindowLimiter(
+    AddPerMinute(AuthController.LoginRateLimit, "RateLimit:LoginPerMinute", 10);
+    AddPerMinute(RequestsController.CreateRateLimit, "RateLimit:RequestsPerMinute", 10);
+    AddPerMinute(RequestsController.TrackRateLimit, "RateLimit:TrackingPerMinute", 120);
+
+    // Her IP adresi için ayrı sayılır. Mobil operatörlerde birçok kişi aynı adresi
+    // paylaştığından vatandaş uçlarının sınırı geniştir.
+    void AddPerMinute(string policy, string setting, int defaultLimit)
+    {
+        var limit = builder.Configuration.GetValue(setting, defaultLimit);
+        options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = perMinute,
-                Window = TimeSpan.FromMinutes(1),
-            }));
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) }));
+    }
 });
 
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:agri_panel/app/app.dart';
 import 'package:agri_panel/features/auth/auth_session.dart';
+import 'package:agri_panel/features/bus_routes/departure_times.dart';
 import 'package:agri_panel/platform/platform.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,13 @@ class _FakeServer {
 
   /// Nöbet günleri; anahtar tarihtir.
   final Map<String, Map<String, dynamic>> duties = {};
+
+  /// Beyaz Masa talepleri; fotoğrafı `/photo` ucundan döner.
+  final List<Map<String, dynamic>> requests = [];
+  final List<Map<String, String>> requestQueries = [];
+
+  /// Otobüs hatları; liste ucu durak ve sefer sayılarını hesaplar.
+  final List<Map<String, dynamic>> busRoutes = [];
 
   void expireAccessToken() => _accessToken = 'expired';
 
@@ -87,6 +95,12 @@ class _FakeServer {
     }
     if (path.startsWith('/api/admin/users')) return _users(request, body);
 
+    if (path.startsWith('/api/admin/requests')) return _requests(request, body);
+
+    if (path.startsWith('/api/admin/bus-routes')) {
+      return _busRoutes(request, body);
+    }
+
     if (path == '/api/admin/duty-days') {
       final Map<String, String> query = request.url.queryParameters;
       return _json([
@@ -121,6 +135,66 @@ class _FakeServer {
         );
     }
   }
+
+  http.Response _busRoutes(http.Request request, dynamic body) {
+    final String id = request.url.pathSegments.last;
+    if (request.method == 'POST') {
+      busRoutes.add({
+        ...body as Map<String, dynamic>,
+        'id': 'h${busRoutes.length + 1}',
+      });
+      return _json(busRoutes.last, 201);
+    }
+    if (id == 'bus-routes') {
+      return _json([
+        for (final route in busRoutes)
+          {
+            ...route,
+            'stopCount': (route['stops'] as List<dynamic>).length,
+            'departureCount': [
+              for (final dynamic schedule
+                  in route['schedules'] as List<dynamic>)
+                ...schedule['departures'] as List<dynamic>,
+            ].length,
+          },
+      ]);
+    }
+    if (request.method == 'DELETE') {
+      busRoutes.removeWhere((route) => route['id'] == id);
+      return http.Response('', 204);
+    }
+    final Map<String, dynamic> route =
+        busRoutes.firstWhere((route) => route['id'] == id);
+    if (request.method == 'PUT') route.addAll(body as Map<String, dynamic>);
+    return _json(route);
+  }
+
+  http.Response _requests(http.Request request, dynamic body) {
+    final List<String> path = request.url.pathSegments;
+    if (path.length == 3) {
+      final Map<String, String> query = request.url.queryParameters;
+      requestQueries.add(query);
+      final List<Map<String, dynamic>> matches = [
+        for (final item in requests)
+          if (query['status'] == null || query['status'] == item['status'])
+            item,
+      ];
+      return _json({
+        'items': matches.skip(int.parse(query['skip']!)).take(2).toList(),
+        'total': matches.length,
+      });
+    }
+    final Map<String, dynamic> item =
+        requests.firstWhere((item) => item['id'] == path[3]);
+    if (path.last == 'photo') return http.Response.bytes(_photo, 200);
+    if (request.method == 'PUT') item.addAll(body as Map<String, dynamic>);
+    return _json(item);
+  }
+
+  /// 1×1 PNG.
+  static final Uint8List _photo = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  );
 
   http.Response _users(http.Request request, dynamic body) {
     final String id = request.url.pathSegments.last;
@@ -461,7 +535,7 @@ void main() {
   testWidgets('yetkisiz rol bölümleri göremez, çıkış yapabilir', (
     tester,
   ) async {
-    server.roles = ['BeyazMasa'];
+    server.roles = ['Baska'];
     await pumpPanel(tester, token: 'r0');
     expect(find.textContaining('yetkisi yok'), findsOneWidget);
     await tester.tap(find.byTooltip('Hesap'));
@@ -565,7 +639,7 @@ void main() {
     final BuildContext context = tester.element(find.text('Haberler'));
     GoRouter.of(context).go('/kullanicilar');
     await tester.pumpAndSettle();
-    expect(find.textContaining('yalnızca yöneticilere'), findsOneWidget);
+    expect(find.text('Bu bölüm için yetkiniz yok.'), findsOneWidget);
     await tap(tester, find.text('Haberler'));
     expect(find.text('Yeni haber'), findsOneWidget);
   });
@@ -682,5 +756,245 @@ void main() {
     await tap(tester, find.text('Kaydet'));
     expect(server.duties.values.single['pharmacyIds'], isEmpty);
     expect(find.textContaining('boş bırakıldı'), findsOneWidget);
+  });
+
+  group('Beyaz Masa', () {
+    Map<String, dynamic> request(int no, {bool hasPhoto = false}) => {
+          'id': 't$no',
+          'trackingCode': 'BM-22222-2222$no',
+          'category': 'lighting',
+          'description': 'Lamba $no yanmıyor',
+          'neighborhood': 'Abide Mahallesi',
+          'locationNote': null,
+          'fullName': 'Deneme Kişi',
+          'phone': '05000000001',
+          'hasPhoto': hasPhoto,
+          'status': 'alindi',
+          'reply': null,
+          'createdAt': '2026-12-20T10:00:00Z',
+          'updatedAt': '2026-12-20T10:00:00Z',
+        };
+
+    testWidgets('görevli yalnızca talepleri görür ve yanıtlar', (tester) async {
+      server.roles = ['BeyazMasa'];
+      server.requests.addAll([request(1, hasPhoto: true), request(2)]);
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1400));
+
+      // Giriş, görevlinin tek bölümünü açar.
+      expect(find.text('2 talep'), findsOneWidget);
+      expect(find.text('Duyurular'), findsNothing);
+      expect(find.text('Kullanıcılar'), findsNothing);
+
+      await tap(tester, find.text('Lamba 1 yanmıyor'));
+      expect(find.text('05000000001'), findsOneWidget);
+      expect(find.text('Konum tarifi'), findsNothing);
+      // Görsel gerçek zamanda çözülür; o ana kadar yer kaplamaz.
+      final Finder photo = find.descendant(
+        of: find.byTooltip('Büyüt'),
+        matching: find.byType(Image),
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          tester.widget<Image>(photo).image,
+          tester.element(photo),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, photo);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      await tap(tester, find.byTooltip('Kapat'));
+
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Reddedildi'));
+      await tap(tester, find.text('Kaydet'));
+      expect(find.text('Reddedilen talebe gerekçe yazın.'), findsOneWidget);
+      expect(server.requests.first['status'], 'alindi');
+
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Çözüldü'));
+      await tester.enterText(find.byType(TextFormField), 'Lamba değişti.');
+      await tap(tester, find.text('Kaydet'));
+      expect(server.requests.first, containsPair('status', 'cozuldu'));
+      expect(server.requests.first, containsPair('reply', 'Lamba değişti.'));
+      expect(find.text('Talep güncellendi.'), findsOneWidget);
+
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Çözüldü'));
+      expect(find.text('1 talep'), findsOneWidget);
+      expect(find.text('Lamba 2 yanmıyor'), findsNothing);
+    });
+
+    testWidgets('liste sayfa sayfa yüklenir ve aranır', (tester) async {
+      server.roles = ['Yonetici'];
+      server.requests.addAll([request(1), request(2), request(3)]);
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1400));
+      await tap(tester, find.text('Beyaz Masa'));
+      expect(find.text('Lamba 3 yanmıyor'), findsNothing);
+      await tap(tester, find.text('Daha fazla göster'));
+      expect(find.text('Lamba 3 yanmıyor'), findsOneWidget);
+      expect(find.text('Daha fazla göster'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), ' lamba ');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(server.requestQueries.last, {'search': 'lamba', 'skip': '0'});
+    });
+
+    testWidgets('basın kullanıcısı adresi yazsa da talepleri açamaz', (
+      tester,
+    ) async {
+      server.requests.add(request(1));
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 800));
+      GoRouter.of(tester.element(find.text('Haberler'))).go('/beyaz-masa/t1');
+      await tester.pumpAndSettle();
+      expect(find.text('Bu bölüm için yetkiniz yok.'), findsOneWidget);
+      expect(server.requestQueries, isEmpty);
+    });
+  });
+
+  group('Otobüs hatları', () {
+    Future<void> submit(WidgetTester tester, String key, String text) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.enterText(find.byKey(ValueKey(key)), text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+    testWidgets('hat duraklar ve saatlerle eklenir', (tester) async {
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 2600));
+      await tap(tester, find.text('Otobüs Hatları'));
+      expect(find.textContaining('Henüz hat yok'), findsOneWidget);
+      await tap(tester, find.text('Yeni hat'));
+      await tap(tester, find.text('Kaydet'));
+      expect(find.text('Bu alan zorunludur.'), findsNWidgets(4));
+
+      await tester.enterText(field('Hat numarası'), 'A1');
+      await tester.enterText(field('Hat adı'), 'Merkez - Otogar');
+      await tester.enterText(field('Başlangıç'), 'Meydan');
+      await tester.enterText(field('Bitiş'), 'Otogar');
+      for (final String stop in ['Otogar', 'Belediye', 'Meydan']) {
+        await submit(tester, 'new-stop', stop);
+      }
+      tester
+          .widget<ReorderableListView>(find.byType(ReorderableListView))
+          .onReorder(2, 0);
+      await tester.pumpAndSettle();
+      expect(find.text('1. Meydan'), findsOneWidget);
+      await tap(tester, find.byTooltip('Durağı düzenle').first);
+      await tester.enterText(field('Konum (isteğe bağlı)'), '39.72');
+      await tap(tester, find.text('Tamam'));
+      expect(find.textContaining('virgülle ayırarak'), findsOneWidget);
+      await tester.enterText(field('Konum (isteğe bağlı)'), '39.72, 43.05');
+      await tap(tester, find.text('Tamam'));
+
+      await submit(tester, 'new-departures', '7.00 6:30, 25:00');
+      expect(find.text('“25:00” bir saat değil.'), findsOneWidget);
+      await submit(tester, 'new-departures', '7.00 6:30, 07:00');
+      expect(find.text('Hafta İçi (2)'), findsOneWidget);
+      await tap(tester, find.text('Cumartesi (0)'));
+      await tap(tester, find.text('Hafta İçi saatlerini kopyala'));
+      await tap(tester, find.byTooltip('06:30 seferini kaldır'));
+
+      await tap(tester, find.text('Dönüş'));
+      await tap(tester, find.textContaining('ters sırayla kopyala'));
+      await tap(tester, find.text('Aralıkla ekle'));
+      for (final (int index, String text) in ['08:00', '09:00', '30'].indexed) {
+        await tester.enterText(
+          find
+              .descendant(
+                of: find.byType(AlertDialog),
+                matching: find.byType(TextField),
+              )
+              .at(index),
+          text,
+        );
+      }
+      await tap(tester, find.text('Ekle'));
+      // Kutuda yazılı kalan saat de kaydedilir.
+      await tester.enterText(
+        find.byKey(const ValueKey('new-departures')),
+        '10:00',
+      );
+      await tap(tester, find.text('Kaydet'));
+
+      final Map<String, dynamic> saved = server.busRoutes.single;
+      expect(saved['isActive'], isTrue);
+      expect(
+        [
+          for (final dynamic stop in saved['stops'] as List<dynamic>)
+            '${stop['direction']} ${stop['name']} ${stop['latitude']}',
+        ],
+        [
+          'gidis Meydan 39.72',
+          'gidis Otogar null',
+          'gidis Belediye null',
+          'donus Belediye null',
+          'donus Otogar null',
+          'donus Meydan 39.72',
+        ],
+      );
+      expect(saved['schedules'], [
+        {
+          'direction': 'gidis',
+          'dayType': 'haftaIci',
+          'departures': ['06:30:00', '07:00:00'],
+        },
+        {
+          'direction': 'gidis',
+          'dayType': 'cumartesi',
+          'departures': ['07:00:00'],
+        },
+        {
+          'direction': 'donus',
+          'dayType': 'cumartesi',
+          'departures': ['08:00:00', '08:30:00', '09:00:00', '10:00:00'],
+        },
+      ]);
+      expect(find.text('6 durak · 7 sefer'), findsOneWidget);
+    });
+
+    testWidgets('hat pasife alınır ve silinir', (tester) async {
+      server.busRoutes.add({
+        'id': 'h1',
+        'code': 'A1',
+        'name': 'Merkez - Otogar',
+        'startPoint': 'Meydan',
+        'endPoint': 'Otogar',
+        'description': null,
+        'isActive': true,
+        'sortOrder': 3,
+        'stops': <dynamic>[],
+        'schedules': <dynamic>[],
+      });
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 2600));
+      await tap(tester, find.text('Otobüs Hatları'));
+      await tap(tester, find.text('A1 · Merkez - Otogar'));
+      await tap(tester, find.byType(Switch));
+      await tap(tester, find.text('Kaydet'));
+      expect(server.busRoutes.single['isActive'], isFalse);
+      expect(server.busRoutes.single['sortOrder'], 3);
+      expect(find.text('Pasif'), findsOneWidget);
+
+      await tap(tester, find.byTooltip('Sil'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Sil'));
+      expect(server.busRoutes, isEmpty);
+    });
+
+    testWidgets('kısa pencerede menü kaydırılabilir', (tester) async {
+      server.roles = ['Yonetici'];
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 500));
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.text('Kullanıcılar'));
+      expect(find.text('Yeni kullanıcı'), findsOneWidget);
+    });
+
+    test('aralık ilk ve son seferi kapsar, geçersiz girdi reddedilir', () {
+      expect(
+        DepartureTimes.every(45, '6:30', '08:00'),
+        ['06:30', '07:15', '08:00'],
+      );
+      expect(DepartureTimes.every(0, '06:30', '08:00'), isNull);
+      expect(DepartureTimes.every(10, '08:00', '06:30'), isNull);
+      expect(DepartureTimes.every(10, 'sabah', '06:30'), isNull);
+    });
   });
 }

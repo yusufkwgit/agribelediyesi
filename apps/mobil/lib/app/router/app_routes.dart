@@ -42,8 +42,8 @@ abstract final class AppRoutes {
 
   static String busLine(String id) => '$transport/hat/$id';
 
-  static String whiteDeskRequest(String trackingNumber) =>
-      '$whiteDesk/talep/$trackingNumber';
+  static String whiteDeskRequest(String trackingCode) =>
+      '$whiteDesk/talep/$trackingCode';
 
   static String service(String slug) => '$services/$slug';
 

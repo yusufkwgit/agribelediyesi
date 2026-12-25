@@ -1,12 +1,9 @@
 /// Personelin yetkileri; API'deki rol adlarıyla eşleşir.
 enum PanelRole {
   admin('Yonetici', 'Yönetici', 'Bütün bölümler ve kullanıcılar.'),
-  press('Basin', 'Basın', 'Duyurular, haberler, etkinlikler ve ihaleler.'),
-  whiteDesk(
-    'BeyazMasa',
-    'Beyaz Masa',
-    'Vatandaş başvuruları. Bu bölüm henüz panelde yok.',
-  );
+  press('Basin', 'Basın',
+      'Haber, duyuru, ihale, vefat ve eczane gibi içerikler.'),
+  whiteDesk('BeyazMasa', 'Beyaz Masa', 'Vatandaş talepleri.');
 
   const PanelRole(this.apiName, this.label, this.description);
 
@@ -51,6 +48,9 @@ class PanelUser {
 
   bool get canManageContent =>
       roles.contains(PanelRole.admin) || roles.contains(PanelRole.press);
+
+  bool get canManageRequests =>
+      roles.contains(PanelRole.admin) || roles.contains(PanelRole.whiteDesk);
 
   bool get canManageUsers => roles.contains(PanelRole.admin);
 }

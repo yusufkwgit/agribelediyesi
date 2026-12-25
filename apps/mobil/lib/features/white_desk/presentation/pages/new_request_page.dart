@@ -1,4 +1,5 @@
 import 'package:agri_ortak/agri_ortak.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -9,9 +10,8 @@ import '../../../../shared/widgets/module_page.dart';
 import '../../../city_guide/data/models/city_guide.dart';
 import '../../../city_guide/data/models/city_place.dart';
 import '../../../city_guide/data/repositories/city_guide_repository.dart';
-import '../../data/models/citizen_request.dart';
 import '../providers/white_desk_provider.dart';
-import '../widgets/prototype_notice.dart';
+import '../widgets/photo_field.dart';
 
 /// Yeni talep formu.
 class NewRequestPage extends StatefulWidget {
@@ -24,12 +24,12 @@ class NewRequestPage extends StatefulWidget {
 class _NewRequestPageState extends State<NewRequestPage> {
   static const String _otherNeighborhood = 'Diğer';
   static const int _minDescriptionLength = 10;
-  static const int _maxDescriptionLength = 500;
+  static const int _maxDescriptionLength = 1000;
   static final RegExp _nonDigits = RegExp(r'\D');
   static final RegExp _phonePattern = RegExp(r'^0?[2-5]\d{9}$');
 
   final GlobalKey<FormState> _form = GlobalKey<FormState>();
-  final TextEditingController _address = TextEditingController();
+  final TextEditingController _locationNote = TextEditingController();
   final TextEditingController _description = TextEditingController();
   final TextEditingController _fullName = TextEditingController();
   final TextEditingController _phone = TextEditingController();
@@ -37,6 +37,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
   List<String> _neighborhoods = const [_otherNeighborhood];
   RequestCategory? _category;
   String? _neighborhood;
+  Uint8List? _photo;
   bool _isSubmitting = false;
 
   @override
@@ -47,7 +48,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
 
   @override
   void dispose() {
-    _address.dispose();
+    _locationNote.dispose();
     _description.dispose();
     _fullName.dispose();
     _phone.dispose();
@@ -66,7 +67,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
         ];
       });
     } on Exception {
-      // Liste alınamazsa "Diğer" seçilip adres alanı doldurulabilir.
+      // Liste alınamazsa "Diğer" seçilip konum tarif edilebilir.
     }
   }
 
@@ -76,33 +77,40 @@ class _NewRequestPageState extends State<NewRequestPage> {
 
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     setState(() => _isSubmitting = true);
-    final CitizenRequest? request =
-        await context.read<WhiteDeskProvider>().submit(
-              RequestDetails(
-                category: _category!,
-                neighborhood: _neighborhood!,
-                address: _address.text.trim(),
-                description: _description.text.trim(),
-                fullName: _fullName.text.trim(),
-                phone: _phone.text.trim(),
-              ),
-            );
-    if (!mounted) return;
-
-    if (request == null) {
-      setState(() => _isSubmitting = false);
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Talep oluşturulamadı. Lütfen tekrar deneyin.'),
+    try {
+      final CitizenRequest request =
+          await context.read<WhiteDeskProvider>().submit(
+        (
+          category: _category!,
+          neighborhood: _neighborhood!,
+          locationNote: _locationNote.text.trim(),
+          description: _description.text.trim(),
+          fullName: _fullName.text.trim(),
+          phone: _phone.text.replaceAll(_nonDigits, ''),
+          photo: _photo,
         ),
       );
-      return;
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Talebiniz alındı. Takip kodunuz: ${request.trackingCode}',
+          ),
+        ),
+      );
+      context.pushReplacement(AppRoutes.whiteDeskRequest(request.trackingCode));
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
-    context.pushReplacement(AppRoutes.whiteDeskRequest(request.trackingNumber));
   }
 
-  static String? _required(String? value) =>
-      value == null || value.trim().isEmpty ? 'Bu alan zorunludur.' : null;
+  /// Listede olmayan yer yalnızca tarifle bulunabilir.
+  String? _validateLocationNote(String? value) =>
+      _neighborhood == _otherNeighborhood && (value ?? '').trim().isEmpty
+          ? 'İlçe, mahalle veya yakın bir nokta yazın.'
+          : null;
 
   static String? _validateDescription(String? value) =>
       (value ?? '').trim().length < _minDescriptionLength
@@ -121,8 +129,6 @@ class _NewRequestPageState extends State<NewRequestPage> {
       subtitle: 'Beyaz Masa',
       fallbackRoute: AppRoutes.whiteDesk,
       children: [
-        const PrototypeNotice(),
-        const SizedBox(height: AppSpacing.lg),
         Form(
           key: _form,
           child: Column(
@@ -157,15 +163,17 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 ),
               ),
               _Field(
-                label: 'Adres tarifi',
+                label: 'Konum tarifi (isteğe bağlı)',
                 child: TextFormField(
-                  key: const ValueKey<String>('request-address'),
-                  controller: _address,
+                  key: const ValueKey<String>('request-location'),
+                  controller: _locationNote,
+                  maxLength: 300,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     hintText: 'Cadde, sokak veya yakın bir nokta',
+                    counterText: '',
                   ),
-                  validator: _required,
+                  validator: _validateLocationNote,
                 ),
               ),
               _Field(
@@ -183,13 +191,10 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 ),
               ),
               _Field(
-                label: 'Ad soyad',
-                child: TextFormField(
-                  key: const ValueKey<String>('request-name'),
-                  controller: _fullName,
-                  textInputAction: TextInputAction.next,
-                  textCapitalization: TextCapitalization.words,
-                  validator: _required,
+                label: 'Fotoğraf (isteğe bağlı)',
+                child: PhotoField(
+                  photo: _photo,
+                  onChanged: (value) => setState(() => _photo = value),
                 ),
               ),
               _Field(
@@ -205,11 +210,27 @@ class _NewRequestPageState extends State<NewRequestPage> {
                   validator: _validatePhone,
                 ),
               ),
+              _Field(
+                label: 'Ad soyad (isteğe bağlı)',
+                child: TextFormField(
+                  key: const ValueKey<String>('request-name'),
+                  controller: _fullName,
+                  maxLength: 150,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(counterText: ''),
+                ),
+              ),
+              Text(
+                'Bilgileriniz ve fotoğrafınız yalnızca talebinizle ilgilenen '
+                'belediye personeline gösterilir.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton(
                 onPressed: _isSubmitting ? null : _submit,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                 child: Text(
-                  _isSubmitting ? 'Oluşturuluyor...' : 'Talebi Oluştur',
+                  _isSubmitting ? 'Gönderiliyor...' : 'Talebi Gönder',
                 ),
               ),
             ],

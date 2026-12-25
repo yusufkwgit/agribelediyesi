@@ -1,0 +1,77 @@
+using System.Security.Cryptography;
+
+namespace AgriBelediyesi.Api.Data;
+
+/// <summary>JSON'da ve veritabanında adıyla tutulur; istemcilerdeki adlarla aynıdır.</summary>
+public enum RequestCategory
+{
+    Water,
+    Road,
+    Cleaning,
+    Lighting,
+    Parks,
+    Transport,
+    Other,
+}
+
+public enum RequestStatus
+{
+    Alindi,
+    Inceleniyor,
+    Cozuldu,
+    Reddedildi,
+}
+
+/// <summary>
+/// Beyaz Masa talebi. Kişisel veri içerir: yalnızca yetkili personele, takip koduyla
+/// soran vatandaşa ise iletişim bilgisi ve fotoğraf olmadan verilir.
+/// </summary>
+public class CitizenRequest
+{
+    public Guid Id { get; set; }
+
+    /// <summary>Talebi sorgulamanın tek anahtarı; bkz. <see cref="Data.TrackingCode"/>.</summary>
+    public required string TrackingCode { get; set; }
+
+    public RequestCategory Category { get; set; }
+    public required string Description { get; set; }
+    public required string Neighborhood { get; set; }
+    public string? LocationNote { get; set; }
+    public string? FullName { get; set; }
+    public required string Phone { get; set; }
+
+    /// <summary>Özel klasördeki dosya adı; hiçbir yanıtta yer almaz.</summary>
+    public string? PhotoFile { get; set; }
+
+    public RequestStatus Status { get; set; }
+
+    /// <summary>Personelin vatandaşa yanıtı.</summary>
+    public string? Reply { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// Tahmin edilemeyen takip kodu: <c>BM-7K3QX-9TMWA</c>. Sıralı numara kullanılmaz;
+/// kullanılsaydı başkalarının talepleri denenerek okunabilirdi.
+/// </summary>
+public static class TrackingCode
+{
+    // Birbirine benzeyen 0/O, 1/I/L ve U yoktur.
+    private const string Alphabet = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
+    private const string Prefix = "BM";
+    private const int Length = 10;
+
+    public static string Create() => Format(RandomNumberGenerator.GetString(Alphabet, Length));
+
+    /// <summary>Küçük harfli veya tiresiz yazılmış kodu düzeltir; kod biçiminde değilse <c>null</c>.</summary>
+    public static string? Normalize(string input)
+    {
+        var code = new string(input.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
+        if (code.Length == Prefix.Length + Length && code.StartsWith(Prefix)) code = code[Prefix.Length..];
+        return code.Length == Length && code.All(Alphabet.Contains) ? Format(code) : null;
+    }
+
+    private static string Format(string code) => $"{Prefix}-{code[..5]}-{code[5..]}";
+}

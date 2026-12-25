@@ -10,6 +10,9 @@ abstract final class PanelRoutes {
   static const String newUser = '$users/yeni';
   static String user(String id) => '$users/$id';
 
+  static const String requests = '/beyaz-masa';
+  static String request(String id) => '$requests/$id';
+
   static const String obituaries = '/vefat-ilanlari';
   static const String newObituary = '$obituaries/yeni';
   static String obituary(String id) => '$obituaries/$id';
@@ -20,6 +23,10 @@ abstract final class PanelRoutes {
   static const String pharmacies = '$duties/eczaneler';
   static const String newPharmacy = '$pharmacies/yeni';
   static String pharmacy(String id) => '$pharmacies/$id';
+
+  static const String busRoutes = '/otobus-hatlari';
+  static const String newBusRoute = '$busRoutes/yeni';
+  static String busRoute(String id) => '$busRoutes/$id';
 
   static String newItem(ContentType type) => '${type.route}/yeni';
   static String item(ContentType type, String id) => '${type.route}/$id';
@@ -43,7 +50,18 @@ List<PanelSection> sectionsFor(PanelUser user) => [
           label: 'Eczaneler',
           icon: Icons.local_pharmacy_outlined,
         ),
+        (
+          route: PanelRoutes.busRoutes,
+          label: 'Otobüs Hatları',
+          icon: Icons.directions_bus_outlined,
+        ),
       ],
+      if (user.canManageRequests)
+        (
+          route: PanelRoutes.requests,
+          label: 'Beyaz Masa',
+          icon: Icons.support_agent_outlined,
+        ),
       if (user.canManageUsers)
         (
           route: PanelRoutes.users,

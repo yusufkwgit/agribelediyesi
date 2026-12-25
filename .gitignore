@@ -29,3 +29,4 @@ node_modules/
 
 # Yüklenen görseller
 /backend/AgriBelediyesi.Api/uploads/
+/backend/AgriBelediyesi.Api/uploads-ozel/

@@ -108,18 +108,32 @@ class AuthSession extends ChangeNotifier {
     String path, {
     Map<String, String>? query,
     Object? body,
-  }) async {
+  }) =>
+      _authorized(
+        (token) => _api.send(
+          method,
+          path,
+          query: query,
+          body: body,
+          accessToken: token,
+        ),
+      );
+
+  /// Yalnızca yetkili personele açık bir dosyayı indirir.
+  Future<Uint8List> fetchBytes(String path) =>
+      _authorized((token) => _api.fetchBytes(path, accessToken: token));
+
+  /// Süresi dolan token'ı yenileyip isteği bir kez tekrarlar.
+  Future<T> _authorized<T>(Future<T> Function(String? token) request) async {
     final String? token = _accessToken;
     try {
-      return await _api.send(method, path,
-          query: query, body: body, accessToken: token);
+      return await request(token);
     } on ApiException catch (error) {
       if (!error.isUnauthorized) rethrow;
     }
     // Bu istek sürerken başka bir istek token'ı yenilemiş olabilir.
     if (token == _accessToken) await _refresh();
-    return _api.send(method, path,
-        query: query, body: body, accessToken: _accessToken);
+    return request(_accessToken);
   }
 
   /// Eşzamanlı çağrılar tek bir yenilemeyi bekler.

@@ -73,9 +73,9 @@ abstract final class AppRouter {
                       builder: (context, state) => const NewRequestPage(),
                     ),
                     GoRoute(
-                      path: 'talep/:no',
+                      path: 'talep/:kod',
                       builder: (context, state) => RequestDetailPage(
-                        trackingNumber: state.pathParameters['no']!,
+                        trackingCode: state.pathParameters['kod']!,
                       ),
                     ),
                   ],

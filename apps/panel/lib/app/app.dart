@@ -7,6 +7,10 @@ import 'package:provider/provider.dart';
 import '../features/auth/auth_session.dart';
 import '../features/auth/change_password_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/auth/panel_user.dart';
+import '../features/bus_routes/bus_route_form_page.dart';
+import '../features/bus_routes/bus_route_list_page.dart';
+import '../features/bus_routes/bus_route_repository.dart';
 import '../features/content/content_form_page.dart';
 import '../features/content/content_list_page.dart';
 import '../features/content/content_repository.dart';
@@ -20,6 +24,9 @@ import '../features/pharmacies/duty_list_page.dart';
 import '../features/pharmacies/pharmacy_form_page.dart';
 import '../features/pharmacies/pharmacy_list_page.dart';
 import '../features/pharmacies/pharmacy_repository.dart';
+import '../features/requests/request_detail_page.dart';
+import '../features/requests/request_list_page.dart';
+import '../features/requests/request_repository.dart';
 import '../features/users/user_form_page.dart';
 import '../features/users/user_list_page.dart';
 import '../features/users/user_repository.dart';
@@ -43,28 +50,33 @@ class PanelApp extends StatefulWidget {
 
 class _PanelAppState extends State<PanelApp> {
   late final GoRouter _router = GoRouter(
-    initialLocation: '/duyurular',
     routes: [
-      GoRoute(path: '/', redirect: (_, __) => '/duyurular'),
+      GoRoute(path: '/', builder: (_, __) => const _Home()),
       for (final ContentType type in ContentType.values)
         GoRoute(
           path: type.route,
           pageBuilder: (_, state) => NoTransitionPage(
             key: state.pageKey,
-            child: ContentListPage(type: type),
+            child: _Restricted(
+                canAccess: _canManageContent,
+                child: ContentListPage(type: type)),
           ),
           routes: [
             GoRoute(
               path: 'yeni',
-              builder: (_, __) => ContentFormPage(type: type),
+              builder: (_, __) => _Restricted(
+                  canAccess: _canManageContent,
+                  child: ContentFormPage(type: type)),
             ),
             GoRoute(
               path: ':id',
-              builder: (_, state) => ContentFormPage(
-                key: ValueKey(state.pathParameters['id']),
-                type: type,
-                itemId: state.pathParameters['id'],
-              ),
+              builder: (_, state) => _Restricted(
+                  canAccess: _canManageContent,
+                  child: ContentFormPage(
+                    key: ValueKey(state.pathParameters['id']),
+                    type: type,
+                    itemId: state.pathParameters['id'],
+                  )),
             ),
           ],
         ),
@@ -72,16 +84,22 @@ class _PanelAppState extends State<PanelApp> {
         path: PanelRoutes.obituaries,
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
-          child: const ObituaryListPage(),
+          child: const _Restricted(
+              canAccess: _canManageContent, child: ObituaryListPage()),
         ),
         routes: [
-          GoRoute(path: 'yeni', builder: (_, __) => const ObituaryFormPage()),
+          GoRoute(
+              path: 'yeni',
+              builder: (_, __) => const _Restricted(
+                  canAccess: _canManageContent, child: ObituaryFormPage())),
           GoRoute(
             path: ':id',
-            builder: (_, state) => ObituaryFormPage(
-              key: ValueKey(state.pathParameters['id']),
-              itemId: state.pathParameters['id'],
-            ),
+            builder: (_, state) => _Restricted(
+                canAccess: _canManageContent,
+                child: ObituaryFormPage(
+                  key: ValueKey(state.pathParameters['id']),
+                  itemId: state.pathParameters['id'],
+                )),
           ),
         ],
       ),
@@ -89,32 +107,84 @@ class _PanelAppState extends State<PanelApp> {
         path: PanelRoutes.duties,
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
-          child: const DutyListPage(),
+          child: const _Restricted(
+              canAccess: _canManageContent, child: DutyListPage()),
         ),
         routes: [
           GoRoute(
             path: 'gun/:date',
-            builder: (_, state) => DutyFormPage(
-              key: ValueKey(state.pathParameters['date']),
-              date: DateTime.tryParse(state.pathParameters['date']!),
-            ),
+            builder: (_, state) => _Restricted(
+                canAccess: _canManageContent,
+                child: DutyFormPage(
+                  key: ValueKey(state.pathParameters['date']),
+                  date: DateTime.tryParse(state.pathParameters['date']!),
+                )),
           ),
           GoRoute(
             path: 'eczaneler',
-            builder: (_, __) => const PharmacyListPage(),
+            builder: (_, __) => const _Restricted(
+                canAccess: _canManageContent, child: PharmacyListPage()),
             routes: [
               GoRoute(
                 path: 'yeni',
-                builder: (_, __) => const PharmacyFormPage(),
+                builder: (_, __) => const _Restricted(
+                    canAccess: _canManageContent, child: PharmacyFormPage()),
               ),
               GoRoute(
                 path: ':id',
-                builder: (_, state) => PharmacyFormPage(
-                  key: ValueKey(state.pathParameters['id']),
-                  itemId: state.pathParameters['id'],
-                ),
+                builder: (_, state) => _Restricted(
+                    canAccess: _canManageContent,
+                    child: PharmacyFormPage(
+                      key: ValueKey(state.pathParameters['id']),
+                      itemId: state.pathParameters['id'],
+                    )),
               ),
             ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: PanelRoutes.busRoutes,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const _Restricted(
+              canAccess: _canManageContent, child: BusRouteListPage()),
+        ),
+        routes: [
+          GoRoute(
+            path: 'yeni',
+            builder: (_, __) => const _Restricted(
+                canAccess: _canManageContent, child: BusRouteFormPage()),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => _Restricted(
+              canAccess: _canManageContent,
+              child: BusRouteFormPage(
+                key: ValueKey(state.pathParameters['id']),
+                itemId: state.pathParameters['id'],
+              ),
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: PanelRoutes.requests,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const _Restricted(
+              canAccess: _canManageRequests, child: RequestListPage()),
+        ),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => _Restricted(
+              canAccess: _canManageRequests,
+              child: RequestDetailPage(
+                key: ValueKey(state.pathParameters['id']),
+                requestId: state.pathParameters['id']!,
+              ),
+            ),
           ),
         ],
       ),
@@ -122,16 +192,19 @@ class _PanelAppState extends State<PanelApp> {
         path: PanelRoutes.users,
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
-          child: const _AdminOnly(child: UserListPage()),
+          child: const _Restricted(
+              canAccess: _canManageUsers, child: UserListPage()),
         ),
         routes: [
           GoRoute(
             path: 'yeni',
-            builder: (_, __) => const _AdminOnly(child: UserFormPage()),
+            builder: (_, __) => const _Restricted(
+                canAccess: _canManageUsers, child: UserFormPage()),
           ),
           GoRoute(
             path: ':id',
-            builder: (_, state) => _AdminOnly(
+            builder: (_, state) => _Restricted(
+              canAccess: _canManageUsers,
               child: UserFormPage(
                 key: ValueKey(state.pathParameters['id']),
                 userId: state.pathParameters['id'],
@@ -145,7 +218,8 @@ class _PanelAppState extends State<PanelApp> {
       title: 'Sayfa bulunamadı',
       body: StatusMessage(
         text: 'Aradığınız sayfa yok.',
-        onRetry: () => context.go('/duyurular'),
+        onRetry: () => context.go('/'),
+        retryLabel: 'Ana sayfaya dön',
       ),
     ),
   );
@@ -176,6 +250,12 @@ class _PanelAppState extends State<PanelApp> {
         ),
         ChangeNotifierProvider<PharmacyRepository>(
           create: (_) => PharmacyRepository(widget.session),
+        ),
+        ChangeNotifierProvider<BusRouteRepository>(
+          create: (_) => BusRouteRepository(widget.session),
+        ),
+        ChangeNotifierProvider<RequestRepository>(
+          create: (_) => RequestRepository(widget.session),
         ),
         ChangeNotifierProvider<UserRepository>(
           create: (_) => UserRepository(widget.session),
@@ -246,25 +326,57 @@ class _AuthGate extends StatelessWidget {
   }
 }
 
-/// Adresi elle yazan yetkisiz kullanıcıya formu göstermez.
-class _AdminOnly extends StatelessWidget {
-  const _AdminOnly({required this.child});
+bool _canManageContent(PanelUser user) => user.canManageContent;
+bool _canManageRequests(PanelUser user) => user.canManageRequests;
+bool _canManageUsers(PanelUser user) => user.canManageUsers;
 
+/// Kullanıcının görebildiği ilk bölümü açar. [_AuthGate] bu sayfayı yalnızca
+/// bölümü olan bir oturumla oluşturur.
+class _Home extends StatefulWidget {
+  const _Home();
+
+  @override
+  State<_Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<_Home> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final PanelUser? user = context.read<AuthSession>().user;
+      if (user != null) context.go(sectionsFor(user).first.route);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
+/// Adresi elle yazan yetkisiz kullanıcıya sayfayı göstermez.
+class _Restricted extends StatelessWidget {
+  const _Restricted({required this.canAccess, required this.child});
+
+  final bool Function(PanelUser user) canAccess;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final bool isAllowed = context.select<AuthSession, bool>(
-      (session) => session.user?.canManageUsers ?? false,
+      (session) => session.user != null && canAccess(session.user!),
     );
     return isAllowed
         ? child
-        : const PanelScaffold(
-            title: 'Kullanıcılar',
-            section: PanelRoutes.users,
+        : PanelScaffold(
+            title: 'Yetki gerekli',
+            // Menü görünür, seçili bölüm olmaz.
+            section: '',
             body: Center(
               child: StatusMessage(
-                text: 'Bu bölüm yalnızca yöneticilere açık.',
+                text: 'Bu bölüm için yetkiniz yok.',
+                onRetry: () => context.go('/'),
+                retryLabel: 'Ana sayfaya dön',
               ),
             ),
           );

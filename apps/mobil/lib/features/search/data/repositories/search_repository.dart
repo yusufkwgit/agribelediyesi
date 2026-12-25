@@ -17,8 +17,7 @@ import '../../../news/data/repositories/news_repository.dart';
 import '../../../obituaries/data/repositories/obituary_repository.dart';
 import '../../../pharmacies/data/repositories/pharmacy_repository.dart';
 import '../../../tenders/data/repositories/tender_repository.dart';
-import '../../../transport/data/models/bus_line.dart';
-import '../../../transport/data/repositories/transport_repository.dart';
+import '../../../transport/data/repositories/bus_route_repository.dart';
 import '../models/search_result.dart';
 
 /// Uygulama genelinde arama.
@@ -35,22 +34,22 @@ abstract interface class SearchRepository {
 class LocalSearchRepository implements SearchRepository {
   LocalSearchRepository({
     required this.announcementRepository,
+    required this.busRouteRepository,
     required this.cityGuideRepository,
     required this.eventRepository,
     required this.newsRepository,
     required this.obituaryRepository,
     required this.pharmacyRepository,
-    required this.transportRepository,
     required this.tenderRepository,
   });
 
   final AnnouncementRepository announcementRepository;
+  final BusRouteRepository busRouteRepository;
   final CityGuideRepository cityGuideRepository;
   final EventRepository eventRepository;
   final NewsRepository newsRepository;
   final ObituaryRepository obituaryRepository;
   final PharmacyRepository pharmacyRepository;
-  final TransportRepository transportRepository;
   final TenderRepository tenderRepository;
 
   Future<List<_IndexEntry>>? _index;
@@ -83,7 +82,7 @@ class LocalSearchRepository implements SearchRepository {
       _safely(_news),
       _safely(_events),
       _safely(_tenders),
-      _safely(_busLines),
+      _safely(_busRoutes),
       _safely(_pharmacies),
       _safely(_obituaries),
       _safely(_places),
@@ -133,7 +132,7 @@ class LocalSearchRepository implements SearchRepository {
         subtitle: 'Talep, şikayet ve önerileriniz',
         category: SearchCategory.services,
         route: AppRoutes.whiteDesk,
-        keywords: 'talep şikayet öneri başvuru taleplerim',
+        keywords: 'talep şikayet öneri başvuru taleplerim takip kodu sorgula',
       ),
       const SearchResult(
         title: 'Yeni Talep Oluştur',
@@ -221,19 +220,17 @@ class LocalSearchRepository implements SearchRepository {
           ),
       ];
 
-  Future<List<SearchResult>> _busLines() async => [
-        for (final BusLine line in await transportRepository.fetchLines())
+  Future<List<SearchResult>> _busRoutes() async => [
+        for (final BusRouteSummary route
+            in await busRouteRepository.fetchRoutes())
           SearchResult(
-            title: '${line.code} · ${line.name}',
-            subtitle: '${line.stops.length} durak · '
-                '${line.durationMinutes} dk',
+            title: '${route.code} · ${route.name}',
+            subtitle: '${route.startPoint} – ${route.endPoint}',
             category: SearchCategory.transport,
             icon: SearchCategory.transport.icon,
-            route: AppRoutes.busLine(line.id),
-            keywords: [
-              'otobüs hat güzergah durak',
-              for (final BusStop stop in line.stops) stop.name,
-            ].join(' '),
+            route: AppRoutes.busLine(route.id),
+            keywords: 'otobüs hat güzergah durak sefer saat '
+                '${route.stopNames.join(' ')}',
           ),
       ];
 
