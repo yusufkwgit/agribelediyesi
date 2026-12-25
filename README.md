@@ -5,7 +5,7 @@
 | `apps/mobil` | Vatandaş uygulaması (Flutter) |
 | `apps/panel` | Yönetim paneli: web ve Android (Flutter) |
 | `packages/ortak` | İki uygulamanın ortak kodu: tema, modeller, API istemcisi |
-| `backend` | API (ASP.NET Core, SQL Server) |
+| `backend` | API (ASP.NET Core 10, SQL Server) |
 
 ## API'yi çalıştırma
 
@@ -35,7 +35,8 @@ klasörü web sunucusundan yayımlamayın, yedeğini de erişimi sınırlı bir 
 API canlıda migration çalıştırmaz. Sıra önemlidir:
 
 1. Veritabanının (ve varsa `Uploads:Path` klasörünün) yedeğini alın, API'yi durdurun.
-2. Migration betiğini geliştirme bilgisayarında üretin (`dotnet-ef` aracı gerekir).
+2. Migration betiğini geliştirme bilgisayarında üretin (`dotnet-ef`
+   aracını bir kez `dotnet tool restore` kurar).
    Betik yalnızca eksik migration'ları uygular:
 
    ```powershell
