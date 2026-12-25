@@ -50,6 +50,9 @@ class _FakeServer {
   /// Otobüs hatları; liste ucu durak ve sefer sayılarını hesaplar.
   final List<Map<String, dynamic>> busRoutes = [];
 
+  /// Başvuru rehberleri.
+  final List<Map<String, dynamic>> guides = [];
+
   void expireAccessToken() => _accessToken = 'expired';
 
   Future<http.Response> _handle(http.Request request) async {
@@ -99,6 +102,10 @@ class _FakeServer {
 
     if (path.startsWith('/api/admin/bus-routes')) {
       return _busRoutes(request, body);
+    }
+
+    if (path.startsWith('/api/admin/application-guides')) {
+      return _guides(request, body);
     }
 
     if (path == '/api/admin/duty-days') {
@@ -167,6 +174,25 @@ class _FakeServer {
         busRoutes.firstWhere((route) => route['id'] == id);
     if (request.method == 'PUT') route.addAll(body as Map<String, dynamic>);
     return _json(route);
+  }
+
+  http.Response _guides(http.Request request, dynamic body) {
+    final String id = request.url.pathSegments.last;
+    if (request.method == 'POST') {
+      guides.add(
+        _stored('g${guides.length + 1}', body as Map<String, dynamic>),
+      );
+      return _json(guides.last, 201);
+    }
+    if (id == 'application-guides') return _json(guides);
+    if (request.method == 'DELETE') {
+      guides.removeWhere((guide) => guide['id'] == id);
+      return http.Response('', 204);
+    }
+    final Map<String, dynamic> guide =
+        guides.firstWhere((guide) => guide['id'] == id);
+    if (request.method == 'PUT') guide.addAll(body as Map<String, dynamic>);
+    return _json(guide);
   }
 
   http.Response _requests(http.Request request, dynamic body) {
@@ -995,6 +1021,109 @@ void main() {
       expect(DepartureTimes.every(0, '06:30', '08:00'), isNull);
       expect(DepartureTimes.every(10, '08:00', '06:30'), isNull);
       expect(DepartureTimes.every(10, 'sabah', '06:30'), isNull);
+    });
+  });
+
+  group('Başvuru rehberi', () {
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+    Future<void> addSection(
+      WidgetTester tester,
+      String title,
+      String body,
+    ) async {
+      await tap(tester, find.text('Başlık ekle'));
+      await tester.enterText(field('Başlık'), title);
+      await tester.enterText(field('Metin'), body);
+      await tap(tester, find.text('Tamam'));
+    }
+
+    testWidgets('rehber başlıklarıyla eklenir ve yayınlanır', (tester) async {
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 2000));
+      await tap(tester, find.text('Başvuru Rehberi'));
+      expect(find.textContaining('Henüz rehber yok'), findsOneWidget);
+      await tap(tester, find.text('Yeni rehber'));
+
+      await tester.enterText(
+        field('Online işlem bağlantısı (isteğe bağlı)'),
+        'agri.bel.tr',
+      );
+      await tap(tester, find.text('Kaydet'));
+      expect(find.text('Bu alan zorunludur.'), findsOneWidget);
+      expect(find.textContaining('https:// ile başlamalıdır'), findsOneWidget);
+
+      await tester.enterText(field('Rehber adı'), 'Nikah İşlemleri');
+      await tester.enterText(
+        field('Online işlem bağlantısı (isteğe bağlı)'),
+        'https://ornek.test/nikah',
+      );
+      await tap(tester, find.byType(Switch));
+      await tap(tester, find.text('Kaydet'));
+      expect(find.textContaining('en az bir başlık ekleyin'), findsOneWidget);
+      expect(server.guides, isEmpty);
+
+      await tap(tester, find.text('Başlık ekle'));
+      await tap(tester, find.text('Tamam'));
+      expect(find.text('Bu alan zorunludur.'), findsNWidgets(2));
+      await tap(tester, find.text('Vazgeç'));
+
+      await addSection(tester, 'Başvuru', 'Birlikte başvurulur.');
+      await addSection(tester, 'Belgeler', '- Kimlik\n- Fotoğraf');
+      tester
+          .widget<ReorderableListView>(find.byType(ReorderableListView))
+          .onReorder(1, 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Kimlik · Fotoğraf'), findsOneWidget);
+      await tap(tester, find.text('Kaydet'));
+
+      final Map<String, dynamic> saved = server.guides.single;
+      expect(saved['title'], 'Nikah İşlemleri');
+      expect(saved['onlineUrl'], 'https://ornek.test/nikah');
+      expect(saved['isPublished'], isTrue);
+      expect(saved['sections'], [
+        {'title': 'Belgeler', 'body': '- Kimlik\n- Fotoğraf'},
+        {'title': 'Başvuru', 'body': 'Birlikte başvurulur.'},
+      ]);
+      expect(find.text('Yayında'), findsOneWidget);
+      expect(find.textContaining('2 başlık'), findsOneWidget);
+    });
+
+    testWidgets('taslak düzenlenir ve silinir', (tester) async {
+      server.guides.add({
+        'id': 'g1',
+        'title': 'Su Abonelik',
+        'summary': 'Yeni abonelik',
+        'phone': '185',
+        'onlineUrl': null,
+        'sortOrder': 4,
+        'isPublished': false,
+        'updatedAt': '2026-12-20T10:00:00Z',
+        'sections': [
+          {'title': 'Belgeler', 'body': '- Tapu'},
+          {'title': 'Eski', 'body': 'Silinecek'},
+        ],
+      });
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 2000));
+      await tap(tester, find.text('Başvuru Rehberi'));
+      expect(find.text('Taslak'), findsOneWidget);
+      await tap(tester, find.text('Su Abonelik'));
+
+      await tap(tester, find.byTooltip('Başlığı kaldır').last);
+      await tap(tester, find.text('1. Belgeler'));
+      await tester.enterText(field('Metin'), '- Tapu\n- Kimlik');
+      await tap(tester, find.text('Tamam'));
+      await tap(tester, find.text('Kaydet'));
+      final Map<String, dynamic> saved = server.guides.single;
+      expect(saved['sections'], [
+        {'title': 'Belgeler', 'body': '- Tapu\n- Kimlik'},
+      ]);
+      expect(saved['phone'], '185');
+      expect(saved['sortOrder'], 4);
+      expect(saved['isPublished'], isFalse);
+
+      await tap(tester, find.byTooltip('Sil'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Sil'));
+      expect(server.guides, isEmpty);
     });
   });
 }

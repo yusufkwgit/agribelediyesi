@@ -11,7 +11,7 @@ import '../providers/transport_provider.dart';
 import '../widgets/card_section.dart';
 import '../widgets/lines_section.dart';
 
-/// Otobüs Güzergahları ekranı: hatlar ve kart bakiyesi. Sefer saatleri hattın
+/// Otobüs Hatları ekranı: hatlar ve kart bakiyesi. Sefer saatleri hattın
 /// detayındadır.
 class TransportPage extends StatelessWidget {
   const TransportPage({super.key});
@@ -64,7 +64,7 @@ class _TransportViewState extends State<_TransportView>
   @override
   Widget build(BuildContext context) {
     return ModulePage(
-      title: 'Otobüs Güzergahları',
+      title: 'Otobüs Hatları',
       fallbackRoute: AppRoutes.home,
       onRefresh: context.read<TransportProvider>().load,
       children: [

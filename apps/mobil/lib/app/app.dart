@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/app_constants.dart';
 import '../features/announcements/data/repositories/announcement_repository.dart';
+import '../features/application_guides/data/repositories/application_guide_repository.dart';
 import '../features/city_guide/data/repositories/city_guide_repository.dart';
 import '../features/events/data/repositories/event_repository.dart';
 import '../features/home/presentation/providers/home_provider.dart';
@@ -26,6 +27,7 @@ class AgriBelediyesiApp extends StatefulWidget {
   const AgriBelediyesiApp({
     super.key,
     this.announcementRepository = const MockAnnouncementRepository(),
+    this.applicationGuideRepository = const MockApplicationGuideRepository(),
     this.busRouteRepository = const MockBusRouteRepository(),
     this.cityGuideRepository = const AssetCityGuideRepository(),
     this.eventRepository = const MockEventRepository(),
@@ -41,6 +43,7 @@ class AgriBelediyesiApp extends StatefulWidget {
   });
 
   final AnnouncementRepository announcementRepository;
+  final ApplicationGuideRepository applicationGuideRepository;
   final BusRouteRepository busRouteRepository;
   final CityGuideRepository cityGuideRepository;
   final EventRepository eventRepository;
@@ -81,6 +84,9 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
       providers: [
         Provider<AnnouncementRepository>.value(
           value: widget.announcementRepository,
+        ),
+        Provider<ApplicationGuideRepository>.value(
+          value: widget.applicationGuideRepository,
         ),
         Provider<BusRouteRepository>.value(value: widget.busRouteRepository),
         Provider<CityGuideRepository>.value(

@@ -4,6 +4,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../features/application_guides/application_guide_form_page.dart';
+import '../features/application_guides/application_guide_list_page.dart';
+import '../features/application_guides/application_guide_repository.dart';
 import '../features/auth/auth_session.dart';
 import '../features/auth/change_password_page.dart';
 import '../features/auth/login_page.dart';
@@ -169,6 +172,32 @@ class _PanelAppState extends State<PanelApp> {
         ],
       ),
       GoRoute(
+        path: PanelRoutes.applicationGuides,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const _Restricted(
+              canAccess: _canManageContent, child: ApplicationGuideListPage()),
+        ),
+        routes: [
+          GoRoute(
+            path: 'yeni',
+            builder: (_, __) => const _Restricted(
+                canAccess: _canManageContent,
+                child: ApplicationGuideFormPage()),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => _Restricted(
+              canAccess: _canManageContent,
+              child: ApplicationGuideFormPage(
+                key: ValueKey(state.pathParameters['id']),
+                itemId: state.pathParameters['id'],
+              ),
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
         path: PanelRoutes.requests,
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
@@ -253,6 +282,9 @@ class _PanelAppState extends State<PanelApp> {
         ),
         ChangeNotifierProvider<BusRouteRepository>(
           create: (_) => BusRouteRepository(widget.session),
+        ),
+        ChangeNotifierProvider<ApplicationGuideRepository>(
+          create: (_) => ApplicationGuideRepository(widget.session),
         ),
         ChangeNotifierProvider<RequestRepository>(
           create: (_) => RequestRepository(widget.session),

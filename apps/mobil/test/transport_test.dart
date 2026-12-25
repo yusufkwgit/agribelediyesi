@@ -67,7 +67,7 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester);
-      for (final String title in ['Otobüs Güzergahları', 'İhale İlanları']) {
+      for (final String title in ['Otobüs Hatları', 'İhale İlanları']) {
         await tapText(tester, title);
         expect(find.byType(ModuleHeader), findsOneWidget, reason: title);
         expect(find.text(title), findsOneWidget);
@@ -92,7 +92,7 @@ void main() {
 
   testWidgets('kart sorgusu bakiye ve hareketleri gösterir', (tester) async {
     await pumpApp(tester);
-    await tapText(tester, 'Otobüs Güzergahları');
+    await tapText(tester, 'Otobüs Hatları');
     await tapText(tester, 'Bakiye');
     expect(find.byType(QrPreview), findsNothing);
     expect(find.text('Örnek/simülasyon verisidir'), findsOneWidget);

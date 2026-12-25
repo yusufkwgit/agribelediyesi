@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../announcements/data/repositories/announcement_repository.dart';
+import '../../../application_guides/data/repositories/application_guide_repository.dart';
 import '../../../city_guide/data/models/city_place.dart';
 import '../../../city_guide/data/repositories/city_guide_repository.dart';
 import '../../../contacts/data/contacts_content.dart';
@@ -26,7 +27,7 @@ abstract interface class SearchRepository {
   Future<List<SearchResult>> search(String query);
 }
 
-/// Uygulamadaki verilerde (hizmetler, haberler, duyurular, etkinlikler,
+/// Uygulamadaki verilerde (hizmetler, rehberler, haberler, duyurular, etkinlikler,
 /// hatlar, telefonlar, eczaneler, vefat ilanları, mahalleler) arar.
 ///
 /// Dizin ilk aramada bir kez kurulur. Bir kaynak yüklenemezse o kaynak
@@ -34,6 +35,7 @@ abstract interface class SearchRepository {
 class LocalSearchRepository implements SearchRepository {
   LocalSearchRepository({
     required this.announcementRepository,
+    required this.applicationGuideRepository,
     required this.busRouteRepository,
     required this.cityGuideRepository,
     required this.eventRepository,
@@ -44,6 +46,7 @@ class LocalSearchRepository implements SearchRepository {
   });
 
   final AnnouncementRepository announcementRepository;
+  final ApplicationGuideRepository applicationGuideRepository;
   final BusRouteRepository busRouteRepository;
   final CityGuideRepository cityGuideRepository;
   final EventRepository eventRepository;
@@ -78,6 +81,7 @@ class LocalSearchRepository implements SearchRepository {
   Future<List<_IndexEntry>> _buildIndex() async {
     final List<List<SearchResult>> sources = await Future.wait([
       Future.value(_staticResults()),
+      _safely(_applicationGuides),
       _safely(_announcements),
       _safely(_news),
       _safely(_events),
@@ -173,6 +177,20 @@ class LocalSearchRepository implements SearchRepository {
         ),
     ];
   }
+
+  Future<List<SearchResult>> _applicationGuides() async => [
+        for (final ApplicationGuide guide
+            in await applicationGuideRepository.fetchAll())
+          SearchResult(
+            title: guide.title,
+            subtitle: guide.summary ?? 'Başvuru Rehberi',
+            category: SearchCategory.services,
+            icon: Icons.description_outlined,
+            route: AppRoutes.applicationGuide(guide.id),
+            keywords: 'başvuru rehberi belge evrak '
+                '${guide.sections.map((section) => section.title).join(' ')}',
+          ),
+      ];
 
   Future<List<SearchResult>> _announcements() async => [
         for (final Announcement item in await announcementRepository.fetchAll())

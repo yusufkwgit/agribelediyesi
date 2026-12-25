@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/widgets/placeholder_page.dart';
 import '../../features/announcements/presentation/pages/announcement_detail_page.dart';
 import '../../features/announcements/presentation/pages/announcements_page.dart';
+import '../../features/application_guides/presentation/pages/application_guide_detail_page.dart';
+import '../../features/application_guides/presentation/pages/application_guides_page.dart';
 import '../../features/city_guide/presentation/pages/city_info_detail_page.dart';
 import '../../features/city_guide/presentation/pages/city_photos_page.dart';
 import '../../features/city_guide/presentation/pages/city_places_page.dart';
@@ -161,6 +163,18 @@ abstract final class AppRouter {
                       path: ':id',
                       builder: (context, state) => TenderDetailPage(
                         tenderId: state.pathParameters['id']!,
+                      ),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: AppRoutes.applicationGuides,
+                  builder: (context, state) => const ApplicationGuidesPage(),
+                  routes: [
+                    GoRoute(
+                      path: ':id',
+                      builder: (context, state) => ApplicationGuideDetailPage(
+                        guideId: state.pathParameters['id']!,
                       ),
                     ),
                   ],

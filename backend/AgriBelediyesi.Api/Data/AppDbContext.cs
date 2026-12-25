@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DutyDay> DutyDays => Set<DutyDay>();
     public DbSet<CitizenRequest> Requests => Set<CitizenRequest>();
     public DbSet<BusRoute> BusRoutes => Set<BusRoute>();
+    public DbSet<ApplicationGuide> ApplicationGuides => Set<ApplicationGuide>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<DateTime>().HaveConversion<UtcConverter>();
@@ -139,6 +140,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             schedule.Property(s => s.Direction).HasConversion<string>().HasMaxLength(10);
             schedule.Property(s => s.DayType).HasConversion<string>().HasMaxLength(10);
             schedule.Property(s => s.DepartsAt).HasPrecision(0);
+        });
+
+        builder.Entity<ApplicationGuide>(guide =>
+        {
+            guide.Property(g => g.Title).HasMaxLength(150);
+            guide.Property(g => g.Summary).HasMaxLength(300);
+            guide.Property(g => g.Phone).HasMaxLength(20);
+            guide.Property(g => g.OnlineUrl).HasMaxLength(1000);
+            guide.HasMany(g => g.Sections).WithOne().HasForeignKey(s => s.ApplicationGuideId);
+        });
+
+        builder.Entity<ApplicationGuideSection>(section =>
+        {
+            section.ToTable("ApplicationGuideSections");
+            section.Property(s => s.Title).HasMaxLength(200);
         });
 
         // Kimlikler sabit olmalı; aksi halde her migration rolleri değiştirir.

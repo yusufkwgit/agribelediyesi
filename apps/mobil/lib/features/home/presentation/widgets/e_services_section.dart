@@ -10,11 +10,11 @@ import '../../../../core/widgets/section_header.dart';
 import '../../data/models/home_shortcut.dart';
 import '../providers/home_provider.dart';
 
-/// "E-Belediye İşlemleri" başlığı ve 2 sütunlu hizmet kartları.
+/// "E-Belediye İşlemleri" başlığı ve 3 sütunlu hizmet kartları.
 class EServicesSection extends StatelessWidget {
   const EServicesSection({super.key});
 
-  static const int _columns = 2;
+  static const int _columns = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +30,7 @@ class EServicesSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (int j = 0; j < _columns; j++) ...[
-                if (j > 0) const SizedBox(width: AppSpacing.md),
+                if (j > 0) const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: j < rowItems.length
                       ? ServiceCard(service: rowItems[j])
@@ -53,7 +53,7 @@ class EServicesSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         for (int i = 0; i < rows.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.md),
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
           rows[i],
         ],
       ],
@@ -61,7 +61,7 @@ class EServicesSection extends StatelessWidget {
   }
 }
 
-/// Tek bir e-belediye hizmet kartı.
+/// Tek bir e-belediye hizmet kartı. Dar olduğundan yalnızca adı yazar.
 class ServiceCard extends StatelessWidget {
   const ServiceCard({super.key, required this.service});
 
@@ -69,20 +69,23 @@ class ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
     return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.md,
+      ),
       onTap: () => service.opensTab
           ? context.go(service.route)
           : context.push(service.route),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           IconBox(icon: service.icon),
           const SizedBox(height: AppSpacing.sm),
-          Text(service.title, style: textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.xs),
-          Text(service.subtitle, style: textTheme.bodySmall),
+          Text(
+            service.title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
         ],
       ),
     );

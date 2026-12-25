@@ -40,7 +40,7 @@ class _BusLineDetailView extends StatelessWidget {
 
     return ModulePage(
       title: route?.name ?? 'Hat Detayı',
-      subtitle: route == null ? 'Otobüs Güzergahları' : '${route.code} Hattı',
+      subtitle: route == null ? 'Otobüs Hatları' : '${route.code} Hattı',
       fallbackRoute: AppRoutes.transport,
       onRefresh: provider.load,
       children: route == null || provider.errorMessage != null

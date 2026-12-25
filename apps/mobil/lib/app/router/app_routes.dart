@@ -17,6 +17,8 @@ abstract final class AppRoutes {
   static const String contacts = '/rehber';
   static const String transport = '/ulasim';
   static const String eMunicipality = '/e-belediye';
+  static const String applicationGuides = '/basvuru-rehberi';
+  static String applicationGuide(String id) => '$applicationGuides/$id';
   static const String mayor = '/baskan';
   static const String tenders = '/ihale-ilanlari';
 

@@ -49,7 +49,11 @@ API canlıda migration çalıştırmaz. Sıra önemlidir:
 4. İhale ilanlarını ekleyin (bir kez):
    `sqlcmd -S <sunucu> -d <veritabanı> -I -b -f 65001 -i backend/seed/ihaleler.sql`
    Aynı bağlantılı ilanı tekrar eklemez, ama panelden silinmiş olanı geri getirir.
-5. Yeni API sürümünü başlatın. Hiç yönetici yoksa ilk yönetici `Admin:Email` ve
+5. Başvuru rehberini ekleyin (bir kez):
+   `sqlcmd -S <sunucu> -d <veritabanı> -I -b -f 65001 -i backend/seed/basvuru-rehberi.sql`
+   Rehberler taslak gelir. İlgili müdürlük panelden kontrol edip yayınlamalıdır;
+   özellikle bakılacak yerler dosyanın başında yazar.
+6. Yeni API sürümünü başlatın. Hiç yönetici yoksa ilk yönetici `Admin:Email` ve
    `Admin:Password` ayarlarından bu açılışta oluşur; sonra bu ayarları kaldırın.
 
 `-f 65001` Türkçe karakterler, `-I` filtreli indeksler, `-b` ise hatada durmak için

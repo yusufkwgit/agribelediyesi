@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'app/app.dart';
 import 'features/announcements/data/repositories/announcement_repository.dart';
+import 'features/application_guides/data/repositories/application_guide_repository.dart';
 import 'features/events/data/repositories/event_repository.dart';
 import 'features/news/data/repositories/news_repository.dart';
 import 'features/obituaries/data/repositories/obituary_repository.dart';
@@ -16,6 +17,7 @@ void main() {
   runApp(
     AgriBelediyesiApp(
       announcementRepository: ApiAnnouncementRepository(api),
+      applicationGuideRepository: ApiApplicationGuideRepository(api),
       busRouteRepository: ApiBusRouteRepository(api),
       eventRepository: ApiEventRepository(api),
       newsRepository: ApiNewsRepository(api),

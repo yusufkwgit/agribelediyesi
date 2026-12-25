@@ -5,6 +5,7 @@ export 'src/api/api_client.dart';
 export 'src/api/api_config.dart';
 export 'src/api/api_exception.dart';
 export 'src/models/announcement.dart';
+export 'src/models/application_guide.dart';
 export 'src/models/bus_route.dart';
 export 'src/models/citizen_request.dart';
 export 'src/models/event.dart';

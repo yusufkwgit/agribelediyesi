@@ -28,6 +28,10 @@ abstract final class PanelRoutes {
   static const String newBusRoute = '$busRoutes/yeni';
   static String busRoute(String id) => '$busRoutes/$id';
 
+  static const String applicationGuides = '/basvuru-rehberi';
+  static const String newApplicationGuide = '$applicationGuides/yeni';
+  static String applicationGuide(String id) => '$applicationGuides/$id';
+
   static String newItem(ContentType type) => '${type.route}/yeni';
   static String item(ContentType type, String id) => '${type.route}/$id';
 }
@@ -54,6 +58,11 @@ List<PanelSection> sectionsFor(PanelUser user) => [
           route: PanelRoutes.busRoutes,
           label: 'Otobüs Hatları',
           icon: Icons.directions_bus_outlined,
+        ),
+        (
+          route: PanelRoutes.applicationGuides,
+          label: 'Başvuru Rehberi',
+          icon: Icons.menu_book_outlined,
         ),
       ],
       if (user.canManageRequests)

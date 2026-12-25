@@ -64,7 +64,7 @@ Future<void> openRoutes(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(AgriBelediyesiApp(busRouteRepository: repository));
   await tester.pumpAndSettle();
-  await tapText(tester, 'Otobüs Güzergahları');
+  await tapText(tester, 'Otobüs Hatları');
 }
 
 Future<void> tapText(WidgetTester tester, String text) async {

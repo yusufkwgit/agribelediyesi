@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:agri_belediyesi/app/app.dart';
+import 'package:agri_belediyesi/features/application_guides/data/repositories/application_guide_repository.dart';
 import 'package:agri_belediyesi/features/announcements/data/repositories/announcement_repository.dart';
 import 'package:agri_belediyesi/features/city_guide/data/models/city_guide.dart';
 import 'package:agri_belediyesi/features/city_guide/data/models/city_place.dart';
@@ -53,6 +54,7 @@ LocalSearchRepository buildRepository({
       newsRepository: const MockNewsRepository(),
       obituaryRepository: const MockObituaryRepository(),
       pharmacyRepository: const MockPharmacyRepository(),
+      applicationGuideRepository: const MockApplicationGuideRepository(),
       busRouteRepository: const MockBusRouteRepository(),
       tenderRepository: const MockTenderRepository(),
     );

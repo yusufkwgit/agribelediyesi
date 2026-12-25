@@ -16,8 +16,15 @@ abstract final class HomeContent {
       route: AppRoutes.eMunicipality,
     ),
     const HomeShortcut(
+      slug: 'basvuru-rehberi',
+      title: 'Başvuru Rehberi',
+      subtitle: 'Gerekli belgeler ve başvuru adımları',
+      icon: Icons.description_outlined,
+      route: AppRoutes.applicationGuides,
+    ),
+    const HomeShortcut(
       slug: 'otobus-guzergahlari',
-      title: 'Otobüs Güzergahları',
+      title: 'Otobüs Hatları',
       subtitle: 'Hatlar, duraklar ve saatler',
       icon: Icons.directions_bus_outlined,
       route: AppRoutes.transport,
@@ -35,6 +42,13 @@ abstract final class HomeContent {
       subtitle: 'Kiralama, satış ve yapım ihaleleri',
       icon: Icons.gavel_outlined,
       route: AppRoutes.tenders,
+    ),
+    const HomeShortcut(
+      slug: 'haberler',
+      title: 'Haberler',
+      subtitle: 'Belediyeden güncel haberler',
+      icon: Icons.newspaper_outlined,
+      route: AppRoutes.news,
     ),
   ];
 

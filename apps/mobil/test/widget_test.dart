@@ -38,7 +38,7 @@ void main() {
       expect(find.text('E-Belediye İşlemleri'), findsOneWidget);
       expect(find.text('E-Belediye'), findsOneWidget);
       expect(find.text('Su Faturası'), findsNothing);
-      expect(find.text('Otobüs Güzergahları'), findsOneWidget);
+      expect(find.text('Otobüs Hatları'), findsOneWidget);
       expect(find.text('İhale İlanları'), findsOneWidget);
       expect(find.text('Vefat İlanları'), findsNothing);
       expect(find.text('Emlak Vergisi'), findsNothing);
@@ -168,7 +168,7 @@ void main() {
       expect(provider.isLoading, isFalse);
       expect(provider.errorMessage, isNull);
       expect(provider.announcements, hasLength(2));
-      expect(provider.eServices, hasLength(4));
+      expect(provider.eServices, hasLength(6));
     });
   });
 }

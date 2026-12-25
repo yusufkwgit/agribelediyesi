@@ -12,6 +12,7 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../shared/utils/phone_launcher.dart';
 import '../../../../shared/widgets/module_page.dart';
 import '../../../announcements/data/repositories/announcement_repository.dart';
+import '../../../application_guides/data/repositories/application_guide_repository.dart';
 import '../../../city_guide/data/repositories/city_guide_repository.dart';
 import '../../../events/data/repositories/event_repository.dart';
 import '../../../news/data/repositories/news_repository.dart';
@@ -36,6 +37,8 @@ class SearchPage extends StatelessWidget {
       create: (context) => SearchProvider(
         searchRepository: LocalSearchRepository(
           announcementRepository: context.read<AnnouncementRepository>(),
+          applicationGuideRepository:
+              context.read<ApplicationGuideRepository>(),
           cityGuideRepository: context.read<CityGuideRepository>(),
           eventRepository: context.read<EventRepository>(),
           newsRepository: context.read<NewsRepository>(),
