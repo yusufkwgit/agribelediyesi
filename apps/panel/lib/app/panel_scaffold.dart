@@ -248,3 +248,33 @@ class StatusMessage extends StatelessWidget {
 
 void showMessage(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+/// Kalıcı silmeden önce onay ister.
+Future<bool> confirmDelete(
+  BuildContext context,
+  String kind,
+  String name,
+) async {
+  final bool? confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('$kind silinsin mi?'),
+      content: Text('“$name” kalıcı olarak silinecek.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Vazgeç'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Sil'),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}

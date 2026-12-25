@@ -1,7 +1,20 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
+Future<TimeOfDay?> pickTime(BuildContext context, TimeOfDay initial) =>
+    showTimePicker(
+      context: context,
+      initialTime: initial,
+      initialEntryMode: TimePickerEntryMode.input,
+      // Cihazda 24 saat düzeni kapalıysa pencere 12'den büyük saatleri kabul etmez.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+
 /// Önce günü, sonra saati seçtiren form alanı. Değer Türkiye saatidir.
+/// [hasTime] kapalıysa yalnızca gün seçilir.
 class DateTimeField extends StatelessWidget {
   const DateTimeField({
     super.key,
@@ -11,6 +24,8 @@ class DateTimeField extends StatelessWidget {
     required this.onChanged,
     this.onCleared,
     this.validator,
+    this.hasTime = true,
+    this.helperText,
   });
 
   final String label;
@@ -23,6 +38,8 @@ class DateTimeField extends StatelessWidget {
   /// İsteğe bağlı alanlarda verilir.
   final VoidCallback? onCleared;
   final String? Function()? validator;
+  final bool hasTime;
+  final String? helperText;
 
   Future<void> _pick(BuildContext context) async {
     final DateTime initial = value ?? initialDate;
@@ -37,16 +54,12 @@ class DateTimeField extends StatelessWidget {
       lastDate: DateTime(thisYear + 5, 12, 31),
     );
     if (day == null || !context.mounted) return;
-    final TimeOfDay? time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-      initialEntryMode: TimePickerEntryMode.input,
-      // Cihazda 24 saat düzeni kapalıysa pencere 12'den büyük saatleri kabul etmez.
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
+    if (!hasTime) {
+      onChanged(DateTime.utc(day.year, day.month, day.day));
+      return;
+    }
+    final TimeOfDay? time =
+        await pickTime(context, TimeOfDay.fromDateTime(initial));
     if (time == null) return;
     onChanged(
       DateTime.utc(day.year, day.month, day.day, time.hour, time.minute),
@@ -67,6 +80,7 @@ class DateTimeField extends StatelessWidget {
           isEmpty: value == null,
           decoration: InputDecoration(
             labelText: label,
+            helperText: helperText,
             errorText: field.errorText,
             suffixIcon: value != null && onCleared != null
                 ? IconButton(
@@ -76,7 +90,13 @@ class DateTimeField extends StatelessWidget {
                   )
                 : const Icon(Icons.calendar_today_outlined),
           ),
-          child: value == null ? null : Text(DateFormatter.dateTime(value)),
+          child: value == null
+              ? null
+              : Text(
+                  hasTime
+                      ? DateFormatter.dateTime(value)
+                      : DateFormatter.long(value),
+                ),
         ),
       ),
     );

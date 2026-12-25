@@ -13,6 +13,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<NewsArticle> News => Set<NewsArticle>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<Tender> Tenders => Set<Tender>();
+    public DbSet<Obituary> Obituaries => Set<Obituary>();
+    public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
+    public DbSet<DutyDay> DutyDays => Set<DutyDay>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<DateTime>().HaveConversion<UtcConverter>();
@@ -65,6 +68,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             tender.Property(t => t.Number).HasMaxLength(100);
             tender.Property(t => t.OfficialUrl).HasMaxLength(1000);
             tender.HasIndex(t => new { t.IsPublished, t.PublishedAt });
+        });
+
+        builder.Entity<Obituary>(obituary =>
+        {
+            obituary.Property(o => o.FullName).HasMaxLength(150);
+            obituary.Property(o => o.Neighborhood).HasMaxLength(150);
+            obituary.Property(o => o.Status).HasConversion<string>().HasMaxLength(30);
+            obituary.Property(o => o.Mosque).HasMaxLength(150);
+            obituary.Property(o => o.Cemetery).HasMaxLength(150);
+            obituary.Property(o => o.CondolenceAddress).HasMaxLength(300);
+            obituary.HasIndex(o => new { o.IsPublished, o.FuneralDate });
+        });
+
+        builder.Entity<Pharmacy>(pharmacy =>
+        {
+            pharmacy.Property(p => p.Name).HasMaxLength(150);
+            pharmacy.Property(p => p.District).HasConversion<string>().HasMaxLength(30);
+            pharmacy.Property(p => p.Phone).HasMaxLength(20);
+            pharmacy.Property(p => p.Address).HasMaxLength(300);
+        });
+
+        builder.Entity<DutyDay>(day =>
+        {
+            day.HasKey(d => d.Date);
+            day.HasMany(d => d.Pharmacies).WithMany().UsingEntity("DutyDayPharmacies");
         });
 
         // Kimlikler sabit olmalı; aksi halde her migration rolleri değiştirir.

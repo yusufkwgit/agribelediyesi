@@ -1,3 +1,4 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
 import '../features/auth/panel_user.dart';
@@ -9,6 +10,17 @@ abstract final class PanelRoutes {
   static const String newUser = '$users/yeni';
   static String user(String id) => '$users/$id';
 
+  static const String obituaries = '/vefat-ilanlari';
+  static const String newObituary = '$obituaries/yeni';
+  static String obituary(String id) => '$obituaries/$id';
+
+  static const String duties = '/nobetci-eczaneler';
+  static String duty(DateTime date) =>
+      '$duties/gun/${DateFormatter.isoDate(date)}';
+  static const String pharmacies = '$duties/eczaneler';
+  static const String newPharmacy = '$pharmacies/yeni';
+  static String pharmacy(String id) => '$pharmacies/$id';
+
   static String newItem(ContentType type) => '${type.route}/yeni';
   static String item(ContentType type, String id) => '${type.route}/$id';
 }
@@ -18,9 +30,20 @@ typedef PanelSection = ({String route, String label, IconData icon});
 
 /// Kullanıcının görebildiği bölümler.
 List<PanelSection> sectionsFor(PanelUser user) => [
-      if (user.canManageContent)
+      if (user.canManageContent) ...[
         for (final ContentType type in ContentType.values)
           (route: type.route, label: type.plural, icon: type.icon),
+        (
+          route: PanelRoutes.obituaries,
+          label: 'Vefat İlanları',
+          icon: Icons.local_florist_outlined,
+        ),
+        (
+          route: PanelRoutes.duties,
+          label: 'Eczaneler',
+          icon: Icons.local_pharmacy_outlined,
+        ),
+      ],
       if (user.canManageUsers)
         (
           route: PanelRoutes.users,

@@ -103,16 +103,23 @@ class AuthSession extends ChangeNotifier {
   }
 
   /// Oturum açmış kullanıcı adına istek gönderir.
-  Future<Object?> send(String method, String path, {Object? body}) async {
+  Future<Object?> send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+  }) async {
     final String? token = _accessToken;
     try {
-      return await _api.send(method, path, body: body, accessToken: token);
+      return await _api.send(method, path,
+          query: query, body: body, accessToken: token);
     } on ApiException catch (error) {
       if (!error.isUnauthorized) rethrow;
     }
     // Bu istek sürerken başka bir istek token'ı yenilemiş olabilir.
     if (token == _accessToken) await _refresh();
-    return _api.send(method, path, body: body, accessToken: _accessToken);
+    return _api.send(method, path,
+        query: query, body: body, accessToken: _accessToken);
   }
 
   /// Eşzamanlı çağrılar tek bir yenilemeyi bekler.

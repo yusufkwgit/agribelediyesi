@@ -142,6 +142,22 @@ namespace AgriBelediyesi.Api.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("AgriBelediyesi.Api.Data.DutyDay", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("EndsAt")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("StartsAt")
+                        .HasColumnType("time");
+
+                    b.HasKey("Date");
+
+                    b.ToTable("DutyDays");
+                });
+
             modelBuilder.Entity("AgriBelediyesi.Api.Data.Event", b =>
                 {
                     b.Property<Guid>("Id")
@@ -244,6 +260,94 @@ namespace AgriBelediyesi.Api.Data.Migrations
                     b.ToTable("News");
                 });
 
+            modelBuilder.Entity("AgriBelediyesi.Api.Data.Obituary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Age")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Cemetery")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("CondolenceAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("FuneralDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Mosque")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Neighborhood")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsPublished", "FuneralDate");
+
+                    b.ToTable("Obituaries");
+                });
+
+            modelBuilder.Entity("AgriBelediyesi.Api.Data.Pharmacy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("District")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Pharmacies");
+                });
+
             modelBuilder.Entity("AgriBelediyesi.Api.Data.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -332,6 +436,21 @@ namespace AgriBelediyesi.Api.Data.Migrations
                     b.HasIndex("IsPublished", "PublishedAt");
 
                     b.ToTable("Tenders");
+                });
+
+            modelBuilder.Entity("DutyDayPharmacies", b =>
+                {
+                    b.Property<DateOnly>("DutyDayDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PharmaciesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DutyDayDate", "PharmaciesId");
+
+                    b.HasIndex("PharmaciesId");
+
+                    b.ToTable("DutyDayPharmacies");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -499,6 +618,21 @@ namespace AgriBelediyesi.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DutyDayPharmacies", b =>
+                {
+                    b.HasOne("AgriBelediyesi.Api.Data.DutyDay", null)
+                        .WithMany()
+                        .HasForeignKey("DutyDayDate")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AgriBelediyesi.Api.Data.Pharmacy", null)
+                        .WithMany()
+                        .HasForeignKey("PharmaciesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

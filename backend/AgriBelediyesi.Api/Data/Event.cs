@@ -16,9 +16,6 @@ public enum EventCategory
 
 public class Event
 {
-    // Türkiye 2016'dan beri yıl boyunca UTC+3'tür.
-    private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
-
     public Guid Id { get; set; }
     public required string Title { get; set; }
     public string Content { get; set; } = "";
@@ -49,6 +46,6 @@ public class Event
     {
         StartsAt = startsAt;
         EndsAt = endsAt;
-        VisibleUntil = endsAt ?? (startsAt + TurkeyOffset).Date.AddDays(1) - TurkeyOffset;
+        VisibleUntil = endsAt ?? TurkeyTime.EndOf(TurkeyTime.DateOf(startsAt));
     }
 }

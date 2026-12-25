@@ -5,6 +5,8 @@ import 'app/app.dart';
 import 'features/announcements/data/repositories/announcement_repository.dart';
 import 'features/events/data/repositories/event_repository.dart';
 import 'features/news/data/repositories/news_repository.dart';
+import 'features/obituaries/data/repositories/obituary_repository.dart';
+import 'features/pharmacies/data/repositories/pharmacy_repository.dart';
 import 'features/tenders/data/repositories/tender_repository.dart';
 
 void main() {
@@ -14,6 +16,8 @@ void main() {
       announcementRepository: ApiAnnouncementRepository(api),
       eventRepository: ApiEventRepository(api),
       newsRepository: ApiNewsRepository(api),
+      obituaryRepository: ApiObituaryRepository(api),
+      pharmacyRepository: ApiPharmacyRepository(api),
       tenderRepository: ApiTenderRepository(api),
     ),
   );

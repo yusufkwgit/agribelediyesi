@@ -6,13 +6,19 @@ import '../../../../core/widgets/icon_box.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../shared/utils/map_launcher.dart';
 import '../../../../shared/utils/phone_launcher.dart';
-import '../../data/models/pharmacy.dart';
 
 /// Eczane bilgisi ile arama ve yol tarifi butonlarını içeren kart.
 class PharmacyCard extends StatelessWidget {
-  const PharmacyCard({super.key, required this.pharmacy});
+  const PharmacyCard({
+    super.key,
+    required this.pharmacy,
+    required this.isOpen,
+  });
 
   final Pharmacy pharmacy;
+
+  /// Nöbet şu an sürüyor.
+  final bool isOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +48,7 @@ class PharmacyCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (pharmacy.isOpen) ...[
+              if (isOpen) ...[
                 const SizedBox(width: AppSpacing.sm),
                 const StatusBadge(
                   label: 'Açık',

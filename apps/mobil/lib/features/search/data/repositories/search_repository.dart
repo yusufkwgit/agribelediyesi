@@ -14,9 +14,7 @@ import '../../../home/data/home_content.dart';
 import '../../../home/data/models/home_shortcut.dart';
 import '../../../mayor/data/mayor_content.dart';
 import '../../../news/data/repositories/news_repository.dart';
-import '../../../obituaries/data/models/obituary.dart';
 import '../../../obituaries/data/repositories/obituary_repository.dart';
-import '../../../pharmacies/data/models/pharmacy.dart';
 import '../../../pharmacies/data/repositories/pharmacy_repository.dart';
 import '../../../tenders/data/repositories/tender_repository.dart';
 import '../../../transport/data/models/bus_line.dart';
@@ -254,9 +252,9 @@ class LocalSearchRepository implements SearchRepository {
   }
 
   Future<List<SearchResult>> _obituaries() async {
-    final DailyObituaries daily = await obituaryRepository.fetchToday();
+    final List<Obituary> items = await obituaryRepository.fetchCurrent();
     return [
-      for (final Obituary item in daily.items)
+      for (final Obituary item in items)
         SearchResult(
           title: item.fullName,
           subtitle: '${item.neighborhood} · ${item.mosque}',

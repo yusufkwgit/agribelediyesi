@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/status_badge.dart';
-import '../../data/models/obituary.dart';
 
 /// İsim, mahalle, namaz/defin durumu, cami, mezarlık ve taziye bilgisi.
 class ObituaryCard extends StatelessWidget {
@@ -26,15 +25,17 @@ class ObituaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${obituary.fullName} (${obituary.age})',
+                  obituary.nameWithAge,
                   style: textTheme.titleMedium,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _maxBadgeWidth),
-                child: StatusBadge(label: obituary.status.label),
-              ),
+              if (obituary.status case final FuneralStatus status) ...[
+                const SizedBox(width: AppSpacing.sm),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxBadgeWidth),
+                  child: StatusBadge(label: status.label),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -47,12 +48,14 @@ class ObituaryCard extends StatelessWidget {
             text: '${obituary.mosque} · ${obituary.cemetery}',
             style: textTheme.bodyMedium,
           ),
-          const SizedBox(height: AppSpacing.xs),
-          _InfoRow(
-            icon: Icons.home_outlined,
-            text: 'Taziye: ${obituary.condolenceAddress}',
-            style: textTheme.bodySmall,
-          ),
+          if (obituary.condolenceAddress case final String address) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _InfoRow(
+              icon: Icons.home_outlined,
+              text: 'Taziye: $address',
+              style: textTheme.bodySmall,
+            ),
+          ],
         ],
       ),
     );

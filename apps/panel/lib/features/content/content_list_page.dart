@@ -70,28 +70,7 @@ class _ContentListPageState extends State<ContentListPage> {
   }
 
   Future<void> _delete(AdminContent item) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${_type.singular} silinsin mi?'),
-        content: Text('“${item.title}” kalıcı olarak silinecek.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Vazgeç'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sil'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    if (!await confirmDelete(context, _type.singular, item.title)) return;
     String message = '${_type.singular} silindi.';
     try {
       await _repository.delete(_type, item.id);

@@ -12,6 +12,14 @@ import '../features/content/content_list_page.dart';
 import '../features/content/content_repository.dart';
 import '../features/content/content_type.dart';
 import '../features/content/image_field.dart';
+import '../features/obituaries/obituary_form_page.dart';
+import '../features/obituaries/obituary_list_page.dart';
+import '../features/obituaries/obituary_repository.dart';
+import '../features/pharmacies/duty_form_page.dart';
+import '../features/pharmacies/duty_list_page.dart';
+import '../features/pharmacies/pharmacy_form_page.dart';
+import '../features/pharmacies/pharmacy_list_page.dart';
+import '../features/pharmacies/pharmacy_repository.dart';
 import '../features/users/user_form_page.dart';
 import '../features/users/user_list_page.dart';
 import '../features/users/user_repository.dart';
@@ -60,6 +68,56 @@ class _PanelAppState extends State<PanelApp> {
             ),
           ],
         ),
+      GoRoute(
+        path: PanelRoutes.obituaries,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const ObituaryListPage(),
+        ),
+        routes: [
+          GoRoute(path: 'yeni', builder: (_, __) => const ObituaryFormPage()),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => ObituaryFormPage(
+              key: ValueKey(state.pathParameters['id']),
+              itemId: state.pathParameters['id'],
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: PanelRoutes.duties,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const DutyListPage(),
+        ),
+        routes: [
+          GoRoute(
+            path: 'gun/:date',
+            builder: (_, state) => DutyFormPage(
+              key: ValueKey(state.pathParameters['date']),
+              date: DateTime.tryParse(state.pathParameters['date']!),
+            ),
+          ),
+          GoRoute(
+            path: 'eczaneler',
+            builder: (_, __) => const PharmacyListPage(),
+            routes: [
+              GoRoute(
+                path: 'yeni',
+                builder: (_, __) => const PharmacyFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) => PharmacyFormPage(
+                  key: ValueKey(state.pathParameters['id']),
+                  itemId: state.pathParameters['id'],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
         path: PanelRoutes.users,
         pageBuilder: (_, state) => NoTransitionPage(
@@ -112,6 +170,12 @@ class _PanelAppState extends State<PanelApp> {
         Provider<ImagePick>.value(value: widget.pickImage),
         ChangeNotifierProvider<ContentRepository>(
           create: (_) => ContentRepository(widget.session),
+        ),
+        ChangeNotifierProvider<ObituaryRepository>(
+          create: (_) => ObituaryRepository(widget.session),
+        ),
+        ChangeNotifierProvider<PharmacyRepository>(
+          create: (_) => PharmacyRepository(widget.session),
         ),
         ChangeNotifierProvider<UserRepository>(
           create: (_) => UserRepository(widget.session),

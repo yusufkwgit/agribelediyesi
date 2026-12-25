@@ -6,7 +6,6 @@ import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/info_bar.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../shared/widgets/module_page.dart';
-import '../../data/models/obituary.dart';
 import '../../data/repositories/obituary_repository.dart';
 import '../providers/obituaries_provider.dart';
 import '../widgets/obituary_card.dart';
@@ -29,11 +28,15 @@ class ObituariesPage extends StatelessWidget {
 class _ObituariesView extends StatelessWidget {
   const _ObituariesView();
 
+  static String _dayPrefix(DateTime day) =>
+      DateFormatter.isoDate(day) == DateFormatter.isoDate(TurkeyTime.now())
+          ? 'Bugün '
+          : '';
+
   @override
   Widget build(BuildContext context) {
     final ObituariesProvider provider = context.watch<ObituariesProvider>();
-    final DailyObituaries? today = provider.data;
-    final List<Obituary> obituaries = provider.visibleObituaries;
+    final List<List<Obituary>> days = provider.visibleDays;
 
     return ModulePage(
       title: 'Vefat İlanları',
@@ -44,25 +47,27 @@ class _ObituariesView extends StatelessWidget {
           hintText: 'İsim veya mahalle ara...',
           onChanged: provider.search,
         ),
-        const SizedBox(height: AppSpacing.md),
-        if (today != null && provider.errorMessage == null)
-          InfoBar(
-            label: DateFormatter.long(today.date),
-            info: 'Bugün ${today.items.length} Defin İlanı',
-          ),
-        if (provider.errorMessage != null || obituaries.isEmpty)
+        if (provider.errorMessage != null || days.isEmpty)
           ListStatus(
             isLoading: provider.isLoading,
             errorMessage: provider.errorMessage,
             emptyMessage: provider.isSearching
                 ? 'Aramanıza uygun ilan bulunamadı.'
-                : 'Bugün için vefat ilanı bulunmuyor.',
+                : 'Güncel vefat ilanı bulunmuyor.',
             onRetry: provider.load,
           )
         else
-          for (final Obituary item in obituaries) ...[
+          for (final List<Obituary> items in days) ...[
             const SizedBox(height: AppSpacing.md),
-            ObituaryCard(obituary: item),
+            InfoBar(
+              label: DateFormatter.long(items.first.funeralDate),
+              info: '${_dayPrefix(items.first.funeralDate)}'
+                  '${items.length} Defin İlanı',
+            ),
+            for (final Obituary item in items) ...[
+              const SizedBox(height: AppSpacing.md),
+              ObituaryCard(obituary: item),
+            ],
           ],
       ],
     );

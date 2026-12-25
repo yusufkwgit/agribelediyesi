@@ -7,6 +7,8 @@ export 'src/api/api_exception.dart';
 export 'src/models/announcement.dart';
 export 'src/models/event.dart';
 export 'src/models/news_article.dart';
+export 'src/models/obituary.dart';
+export 'src/models/pharmacy.dart';
 export 'src/models/tender.dart';
 export 'src/theme/app_colors.dart';
 export 'src/theme/app_dimens.dart';

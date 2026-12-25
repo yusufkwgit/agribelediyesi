@@ -1,5 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
+
 import '../../../../shared/providers/loadable_provider.dart';
-import '../../data/models/pharmacy.dart';
 import '../../data/repositories/pharmacy_repository.dart';
 
 /// Nöbetçi Eczaneler ekranının durumu: nöbet listesi ve seçili ilçe.

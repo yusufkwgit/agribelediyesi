@@ -39,6 +39,9 @@ class _FakeServer {
   final List<Map<String, dynamic>> items = [];
   final List<Uint8List> uploads = [];
 
+  /// Nöbet günleri; anahtar tarihtir.
+  final Map<String, Map<String, dynamic>> duties = {};
+
   void expireAccessToken() => _accessToken = 'expired';
 
   Future<http.Response> _handle(http.Request request) async {
@@ -84,8 +87,23 @@ class _FakeServer {
     }
     if (path.startsWith('/api/admin/users')) return _users(request, body);
 
-    final String? id =
-        request.url.pathSegments.length > 3 ? request.url.pathSegments[3] : null;
+    if (path == '/api/admin/duty-days') {
+      final Map<String, String> query = request.url.queryParameters;
+      return _json([
+        for (final MapEntry(key: date, value: day) in duties.entries)
+          if (date.compareTo(query['from']!) >= 0 &&
+              date.compareTo(query['to']!) <= 0)
+            {'date': date, ...day},
+      ]);
+    }
+    if (path.startsWith('/api/admin/duty-days/')) {
+      duties[request.url.pathSegments.last] = body as Map<String, dynamic>;
+      return http.Response('', 204);
+    }
+
+    final String? id = request.url.pathSegments.length > 3
+        ? request.url.pathSegments[3]
+        : null;
     switch (request.method) {
       case 'POST':
         items.add(_stored('${items.length + 1}', body as Map<String, dynamic>));
@@ -141,7 +159,7 @@ class _FakeServer {
         ...body,
         'id': id,
         'publishedAt':
-            body['isPublished'] as bool ? '2026-12-20T10:00:00Z' : null,
+            body['isPublished'] == true ? '2026-12-20T10:00:00Z' : null,
         'updatedAt': '2026-12-20T10:00:00Z',
       };
 
@@ -550,5 +568,119 @@ void main() {
     expect(find.textContaining('yalnızca yöneticilere'), findsOneWidget);
     await tap(tester, find.text('Haberler'));
     expect(find.text('Yeni haber'), findsOneWidget);
+  });
+
+  testWidgets('vefat ilanı eklenir, düzenlenir ve silinir', (tester) async {
+    await pumpPanel(tester, token: 'r0', size: const Size(1280, 1400));
+    await tap(tester, find.text('Vefat İlanları'));
+    await tap(tester, find.text('Yeni vefat ilanı'));
+    await tap(tester, find.text('Kaydet'));
+    expect(find.text('Bu alan zorunludur.'), findsNWidgets(4));
+    expect(find.text('Bir vakit seçin.'), findsOneWidget);
+
+    final Finder fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Fatma Demir');
+    await tester.enterText(fields.at(1), '131');
+    await tester.enterText(fields.at(2), 'Fatih Mahallesi');
+    await tester.enterText(fields.at(3), 'Ulu Camii');
+    await tester.enterText(fields.at(4), 'Şehir Mezarlığı');
+    await tap(tester, find.byType(DropdownButtonFormField<FuneralStatus>));
+    await tap(tester, find.text('Öğle Namazı').last);
+    await tap(tester, find.text('Kaydet'));
+    expect(find.text('Yaş en fazla 130 olabilir.'), findsOneWidget);
+    expect(server.items, isEmpty);
+
+    await tester.enterText(fields.at(1), '');
+    await tap(tester, find.text('Kaydet'));
+    expect(server.items.single, containsPair('status', 'noonPrayer'));
+    expect(server.items.single, containsPair('age', null));
+    expect(server.items.single, containsPair('condolenceAddress', null));
+    expect(
+      server.items.single['funeralDate'],
+      DateFormatter.isoDate(TurkeyTime.now()),
+    );
+    expect(find.text('Taslak'), findsOneWidget);
+
+    await tap(tester, find.text('Fatma Demir'));
+    await tester.enterText(fields.at(1), '71');
+    await tap(tester, find.byType(Switch));
+    await tap(tester, find.text('Kaydet'));
+    expect(find.text('Fatma Demir (71)'), findsOneWidget);
+    expect(find.text('Yayında'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Sil'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Sil'));
+    expect(server.items, isEmpty);
+  });
+
+  testWidgets('eczane kaydedilir ve güne nöbetçi seçilir', (tester) async {
+    await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+    await tap(tester, find.text('Eczaneler'));
+    expect(find.textContaining('önce eczaneleri kaydedin'), findsOneWidget);
+
+    await tap(tester, find.text('Eczane kayıtları'));
+    await tap(tester, find.text('Yeni eczane'));
+    final Finder fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Aras Eczanesi');
+    await tester.enterText(fields.at(1), 'yok');
+    await tester.enterText(fields.at(2), 'Kağızman Caddesi No:18');
+    await tap(tester, find.byType(DropdownButtonFormField<District>));
+    await tap(tester, find.text('Doğubayazıt').last);
+    await tap(tester, find.text('Kaydet'));
+    expect(find.text('Geçerli bir telefon numarası girin.'), findsOneWidget);
+    expect(server.items, isEmpty);
+
+    await tester.enterText(fields.at(1), '0472 216 00 00');
+    await tap(tester, find.text('Kaydet'));
+    expect(server.items.single, containsPair('district', 'dogubayazit'));
+    expect(find.text('Doğubayazıt · 0472 216 00 00'), findsOneWidget);
+
+    await tap(tester, find.byType(BackButton));
+    expect(find.text('Nöbet girilmedi'), findsNWidgets(31));
+    final BuildContext context = tester.element(find.text('Eczane kayıtları'));
+    GoRouter.of(context).go('/nobetci-eczaneler/gun/2026-12-26');
+    await tester.pumpAndSettle();
+    expect(find.text('26 Aralık 2026 Cumartesi'), findsOneWidget);
+    expect(find.text('18:00'), findsOneWidget);
+    await tap(tester, find.text('Aras Eczanesi'));
+    await tap(tester, find.text('Kaydet ve sonraki güne geç'));
+    expect(server.duties, {
+      '2026-12-26': {
+        'startsAt': '18:00:00',
+        'endsAt': '08:00:00',
+        'pharmacyIds': ['1'],
+      },
+    });
+
+    expect(find.text('27 Aralık 2026 Pazar'), findsOneWidget);
+    expect(find.text('08:00'), findsNWidgets(2));
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+  });
+
+  testWidgets('kayıtlı nöbet listede ve formda görünür', (tester) async {
+    final DateTime day = TurkeyTime.now().add(const Duration(days: 3));
+    // Açılıştaki duyuru listesi aynı kayıtları okumasın diye sonradan eklenir.
+    await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+    server.items.add({
+      'id': '1',
+      'name': 'Aras Eczanesi',
+      'district': 'merkez',
+      'phone': '0472 216 00 00',
+      'address': 'Adres',
+    });
+    server.duties[DateFormatter.isoDate(day)] = {
+      'startsAt': '19:30:00',
+      'endsAt': '08:30:00',
+      'pharmacyIds': ['1'],
+    };
+    await tap(tester, find.text('Eczaneler'));
+    await tap(tester, find.text('19:30 – 08:30 · Aras Eczanesi'));
+    expect(find.text('19:30'), findsOneWidget);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+
+    await tap(tester, find.text('Aras Eczanesi'));
+    await tap(tester, find.text('Kaydet'));
+    expect(server.duties.values.single['pharmacyIds'], isEmpty);
+    expect(find.textContaining('boş bırakıldı'), findsOneWidget);
   });
 }

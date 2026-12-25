@@ -1,10 +1,11 @@
 import 'package:agri_belediyesi/app/app.dart';
 import 'package:agri_belediyesi/features/contacts/presentation/widgets/contact_tile.dart';
 import 'package:agri_belediyesi/features/contacts/presentation/widgets/hotline_card.dart';
-import 'package:agri_belediyesi/features/obituaries/data/models/obituary.dart';
 import 'package:agri_belediyesi/features/obituaries/data/repositories/obituary_repository.dart';
 import 'package:agri_belediyesi/features/obituaries/presentation/widgets/obituary_card.dart';
+import 'package:agri_belediyesi/features/pharmacies/data/repositories/pharmacy_repository.dart';
 import 'package:agri_belediyesi/features/pharmacies/presentation/widgets/pharmacy_card.dart';
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,12 +15,12 @@ class _FlakyObituaryRepository extends MockObituaryRepository {
   bool _failed = false;
 
   @override
-  Future<DailyObituaries> fetchToday() async {
+  Future<List<Obituary>> fetchCurrent() async {
     if (!_failed) {
       _failed = true;
       throw Exception('bağlantı yok');
     }
-    return super.fetchToday();
+    return super.fetchCurrent();
   }
 }
 
@@ -27,16 +28,87 @@ Future<void> openModule(
   WidgetTester tester,
   String name, {
   ObituaryRepository obituaries = const MockObituaryRepository(),
+  PharmacyRepository pharmacies = const MockPharmacyRepository(),
 }) async {
   tester.view.physicalSize = const Size(1080, 4800);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(AgriBelediyesiApp(obituaryRepository: obituaries));
+  await tester.pumpWidget(
+    AgriBelediyesiApp(
+      obituaryRepository: obituaries,
+      pharmacyRepository: pharmacies,
+    ),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.text('Şehir'));
   await tester.pumpAndSettle();
   await tester.tap(find.text(name));
   await tester.pumpAndSettle();
+}
+
+/// Yarının ve dünün ilanı; dünkünde isteğe bağlı bilgiler yoktur.
+class _FakeApi extends ApiClient {
+  _FakeApi() : super(baseUrl: Uri.parse('http://api.test'));
+
+  static Map<String, dynamic> _item(String name, int dayOffset) => {
+        'fullName': name,
+        'age': dayOffset > 0 ? 80 : null,
+        'neighborhood': 'Fatih Mahallesi',
+        'funeralDate': DateFormatter.isoDate(
+          TurkeyTime.now().add(Duration(days: dayOffset)),
+        ),
+        'status': dayOffset > 0 ? 'fridayPrayer' : 'yeniVakit',
+        'mosque': 'Ulu Camii',
+        'cemetery': 'Şehir Mezarlığı',
+        'condolenceAddress': dayOffset > 0 ? 'Taziye Evi' : null,
+      };
+
+  @override
+  Future<Object?> send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    String? accessToken,
+  }) async {
+    expect(path, '/api/obituaries');
+    return [_item('Ali Kaya', 1), _item('Veli Kaya', -1)];
+  }
+}
+
+/// Şu an süren nöbet; [isEmpty] ise nöbet girilmemiştir.
+class _FakePharmacyApi extends ApiClient {
+  _FakePharmacyApi({this.isEmpty = false})
+      : super(baseUrl: Uri.parse('http://api.test'));
+
+  final bool isEmpty;
+
+  @override
+  Future<Object?> send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    String? accessToken,
+  }) async {
+    expect(path, '/api/pharmacies/on-duty');
+    final DateTime now = DateTime.now().toUtc();
+    String at(int hours) => now.add(Duration(hours: hours)).toIso8601String();
+    return {
+      'date': '2026-12-25',
+      'startsAt': isEmpty ? null : at(-1),
+      'endsAt': isEmpty ? null : at(5),
+      'pharmacies': [
+        if (!isEmpty)
+          {
+            'name': 'Aras Eczanesi',
+            'district': 'merkez',
+            'phone': '0472 216 00 00',
+            'address': 'Kağızman Caddesi',
+          },
+      ],
+    };
+  }
 }
 
 /// Dış uygulamaya gönderilen adresleri yakalar; gerçek arama yapılmaz.
@@ -72,6 +144,21 @@ void main() {
       expect(find.text('Defin Tamamlandı'), findsOneWidget);
     });
 
+    testWidgets('API ilanları cenaze gününe göre gruplanır', (tester) async {
+      await openModule(
+        tester,
+        'Vefat İlanları',
+        obituaries: ApiObituaryRepository(_FakeApi()),
+      );
+
+      expect(find.text('1 Defin İlanı'), findsNWidgets(2));
+      expect(find.textContaining('Bugün'), findsNothing);
+      expect(find.text('Ali Kaya (80)'), findsOneWidget);
+      expect(find.text('Cuma Namazı'), findsOneWidget);
+      expect(find.text('Veli Kaya'), findsOneWidget);
+      expect(find.textContaining('Taziye:'), findsOneWidget);
+    });
+
     testWidgets('isim ve mahalleye göre aranır', (tester) async {
       await openModule(tester, 'Vefat İlanları');
 
@@ -101,6 +188,33 @@ void main() {
   });
 
   group('Nöbetçi Eczaneler', () {
+    testWidgets('API nöbeti gösterilir, süren nöbet Açık görünür', (
+      tester,
+    ) async {
+      await openModule(
+        tester,
+        'Nöbetçi Eczaneler',
+        pharmacies: ApiPharmacyRepository(_FakePharmacyApi()),
+      );
+      expect(find.text('Aras Eczanesi'), findsOneWidget);
+      expect(find.text('Açık'), findsOneWidget);
+      expect(find.text('25 Aralık 2026'), findsOneWidget);
+    });
+
+    testWidgets('nöbet girilmemişse saat gösterilmez', (tester) async {
+      await openModule(
+        tester,
+        'Nöbetçi Eczaneler',
+        pharmacies: ApiPharmacyRepository(_FakePharmacyApi(isEmpty: true)),
+      );
+      expect(find.byType(PharmacyCard), findsNothing);
+      expect(find.textContaining(' – '), findsNothing);
+      expect(
+        find.text('Merkez için nöbetçi eczane bilgisi bulunmuyor.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('ilçe seçimi listeyi değiştirir', (tester) async {
       await openModule(tester, 'Nöbetçi Eczaneler');
 

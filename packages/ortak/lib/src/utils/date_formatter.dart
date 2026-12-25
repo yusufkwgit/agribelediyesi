@@ -30,9 +30,26 @@ abstract final class DateFormatter {
     'ARA',
   ];
 
+  static const List<String> _weekdays = [
+    'Pazartesi',
+    'Salı',
+    'Çarşamba',
+    'Perşembe',
+    'Cuma',
+    'Cumartesi',
+    'Pazar',
+  ];
+
+  /// Örnek: `Çarşamba`
+  static String weekday(DateTime date) => _weekdays[date.weekday - 1];
+
   /// Örnek: `09 Aralık 2026`
   static String long(DateTime date) =>
       '${_twoDigits(date.day)} ${_months[date.month - 1]} ${date.year}';
+
+  /// API'nin saatsiz tarih biçimi. Örnek: `2026-12-09`
+  static String isoDate(DateTime date) =>
+      '${date.year}-${_twoDigits(date.month)}-${_twoDigits(date.day)}';
 
   /// Örnek: `14:00`
   static String time(DateTime date) =>

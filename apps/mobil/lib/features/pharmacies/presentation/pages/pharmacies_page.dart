@@ -6,7 +6,6 @@ import '../../../../core/widgets/category_filter_bar.dart';
 import '../../../../core/widgets/info_bar.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../shared/widgets/module_page.dart';
-import '../../data/models/pharmacy.dart';
 import '../../data/repositories/pharmacy_repository.dart';
 import '../providers/pharmacies_provider.dart';
 import '../widgets/pharmacy_card.dart';
@@ -37,7 +36,7 @@ class _PharmaciesView extends StatelessWidget {
 
     return ModulePage(
       title: 'Nöbetçi Eczaneler',
-      subtitle: 'Ağrı Eczacı Odası Güncel Listesi',
+      subtitle: 'Merkez ve İlçeler',
       onRefresh: provider.load,
       children: [
         CategoryFilterBar<District>(
@@ -50,10 +49,11 @@ class _PharmaciesView extends StatelessWidget {
           },
         ),
         const SizedBox(height: AppSpacing.sm),
-        if (roster != null && provider.errorMessage == null)
+        if (roster?.hours case final String hours
+            when provider.errorMessage == null)
           InfoBar(
-            label: DateFormatter.long(roster.date),
-            info: '${roster.hours} Nöbetçi',
+            label: DateFormatter.long(roster!.date),
+            info: '$hours Nöbetçi',
           ),
         if (provider.errorMessage != null || pharmacies.isEmpty)
           ListStatus(
@@ -66,7 +66,10 @@ class _PharmaciesView extends StatelessWidget {
         else
           for (final Pharmacy item in pharmacies) ...[
             const SizedBox(height: AppSpacing.md),
-            PharmacyCard(pharmacy: item),
+            PharmacyCard(
+              pharmacy: item,
+              isOpen: roster!.isOnDutyAt(TurkeyTime.now()),
+            ),
           ],
       ],
     );
