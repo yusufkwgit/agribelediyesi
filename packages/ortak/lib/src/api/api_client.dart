@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -11,13 +12,19 @@ class ApiClient {
     required this.baseUrl,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 15),
+    this.uploadTimeout = const Duration(minutes: 2),
   }) : _http = httpClient ?? http.Client();
 
   final Uri baseUrl;
   final Duration timeout;
+
+  /// Dosya yüklemelerinde [timeout] yerine geçer.
+  final Duration uploadTimeout;
   final http.Client _http;
 
   /// Çözülmüş JSON gövdesini, gövde yoksa `null` döndürür.
+  ///
+  /// [body] bir [Uint8List] ise ham dosya, değilse JSON olarak gönderilir.
   Future<Object?> send(
     String method,
     String path, {
@@ -33,7 +40,10 @@ class ApiClient {
     if (accessToken != null) {
       request.headers['Authorization'] = 'Bearer $accessToken';
     }
-    if (body != null) {
+    if (body is Uint8List) {
+      request.headers['Content-Type'] = 'application/octet-stream';
+      request.bodyBytes = body;
+    } else if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
     }
@@ -43,7 +53,7 @@ class ApiClient {
       response = await _http
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(timeout);
+          .timeout(body is Uint8List ? uploadTimeout : timeout);
     } on Exception {
       throw const ApiException(
         'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.',
@@ -88,6 +98,7 @@ class ApiClient {
       401 => 'Oturumunuz sona erdi. Lütfen yeniden giriş yapın.',
       403 => 'Bu işlem için yetkiniz yok.',
       404 => 'Kayıt bulunamadı.',
+      413 => 'Dosya çok büyük.',
       429 => 'Çok fazla deneme yapıldı. Bir dakika sonra tekrar deneyin.',
       _ => 'Bir sorun oluştu. Lütfen tekrar deneyin.',
     };

@@ -1,4 +1,7 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -15,6 +18,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private readonly string _database = $"AgriBelediyesi_Test_{Guid.NewGuid():N}";
 
+    public string UploadsPath { get; } = Path.Combine(Path.GetTempPath(), $"agri-test-{Guid.NewGuid():N}");
+
     protected virtual int LoginPerMinute => 1000;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -22,6 +27,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default",
             $@"Server=(localdb)\MSSQLLocalDB;Database={_database};Trusted_Connection=True");
+        builder.UseSetting("Uploads:Path", UploadsPath);
         builder.UseSetting("Jwt:Key", "yalnizca-testlerde-kullanilan-imza-anahtari");
         builder.UseSetting("Admin:Email", AdminEmail);
         builder.UseSetting("Admin:Password", Password);
@@ -46,6 +52,17 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return email;
     }
 
+    /// <summary>Verilen rolde yeni bir kullanıcıyla giriş yapmış istemci.</summary>
+    public async Task<HttpClient> SignInAsync(string? role)
+    {
+        var client = NewClient();
+        var response = await client.PostAsJsonAsync("/api/auth/login",
+            new LoginRequest(await CreateUserAsync(role: role), Password));
+        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
+        return client;
+    }
+
     public async Task WithDbAsync(Func<AppDbContext, Task> action)
     {
         using var scope = Services.CreateScope();
@@ -62,6 +79,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await WithDbAsync(db => db.Database.EnsureDeletedAsync());
         await base.DisposeAsync();
+        Directory.Delete(UploadsPath, recursive: true);
     }
 }
 

@@ -1,7 +1,6 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../data/models/news_article.dart';
 import '../../data/repositories/news_repository.dart';
 
 /// Haberler ekranının durumu: liste, kategori filtresi ve arama.

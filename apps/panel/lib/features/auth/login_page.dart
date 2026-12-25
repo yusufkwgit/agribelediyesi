@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'auth_session.dart';
+import 'password_field.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,7 +18,6 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
   bool _isBusy = false;
-  bool _showPassword = false;
   String? _error;
 
   @override
@@ -64,7 +64,11 @@ class _LoginPageState extends State<LoginPage> {
                     children: [
                       Center(
                         child: ClipOval(
-                          child: Image.asset('assets/logo.png', height: 96),
+                          child: Image.asset(
+                            'assets/logo.png',
+                            width: 96,
+                            height: 96,
+                          ),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -85,26 +89,10 @@ class _LoginPageState extends State<LoginPage> {
                             : 'Geçerli bir e-posta girin.',
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      TextFormField(
+                      PasswordField(
                         controller: _password,
-                        decoration: InputDecoration(
-                          labelText: 'Şifre',
-                          suffixIcon: IconButton(
-                            tooltip: _showPassword
-                                ? 'Şifreyi gizle'
-                                : 'Şifreyi göster',
-                            icon: Icon(
-                              _showPassword
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                            ),
-                            onPressed: () =>
-                                setState(() => _showPassword = !_showPassword),
-                          ),
-                        ),
-                        obscureText: !_showPassword,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(),
+                        label: 'Şifre',
+                        onSubmitted: _submit,
                         validator: (value) =>
                             (value ?? '').isEmpty ? 'Şifrenizi girin.' : null,
                       ),

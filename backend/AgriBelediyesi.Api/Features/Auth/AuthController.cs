@@ -62,13 +62,43 @@ public class AuthController(
         return NoContent();
     }
 
+    [Authorize(AppPolicies.SignedIn)]
     [HttpGet("me")]
     public async Task<ActionResult<UserResponse>> Me()
     {
         var user = await users.FindByIdAsync(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value);
-        if (user is not { IsActive: true }) return Unauthorized();
+        if (user is null) return Unauthorized();
         return new UserResponse(user.Id, user.Email!, user.FullName,
-            (await users.GetRolesAsync(user)).ToList());
+            (await users.GetRolesAsync(user)).ToList(), user.MustChangePassword);
+    }
+
+    /// <summary>Diğer cihazlardaki oturumları kapatır ve bu cihaz için yeni oturum açar.</summary>
+    [Authorize(AppPolicies.SignedIn)]
+    [EnableRateLimiting(LoginRateLimit)]
+    [HttpPost("change-password")]
+    public async Task<ActionResult<AuthResponse>> ChangePassword(ChangePasswordRequest request)
+    {
+        var user = (await users.FindByIdAsync(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value))!;
+        IdentityResult result;
+        if (request.NewPassword == request.CurrentPassword)
+        {
+            result = IdentityResult.Failed(new IdentityError { Description = "Yeni şifre eskisinden farklı olmalıdır." });
+        }
+        else
+        {
+            // Şifreyle aynı anda kaydedilir; şifre değişmezse kaydedilmez.
+            user.MustChangePassword = false;
+            result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        }
+
+        if (!result.Succeeded)
+        {
+            // 401 değil: istemci bunu oturumun bittiği şeklinde yorumlar.
+            ModelState.AddIdentityErrors(result);
+            return ValidationProblem(ModelState);
+        }
+
+        return Respond(await tokens.StartSessionAsync(user), request.UseCookie);
     }
 
     // Kilitli, pasif ve hatalı girişler dışarıdan ayırt edilemesin diye ortak yanıt.

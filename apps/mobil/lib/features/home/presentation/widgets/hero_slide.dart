@@ -7,7 +7,6 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../shared/utils/phone_launcher.dart';
 import '../../../mayor/data/mayor_content.dart';
-import '../../../news/data/models/news_article.dart';
 
 /// Ana sayfa banner'ındaki slaytların ortak iskeleti: görsel, koyu katman ve
 /// alta yaslı içerik. Görsel yoksa veya açılamazsa lacivert-mavi geçiş görünür.
@@ -15,7 +14,7 @@ class HeroSlide extends StatelessWidget {
   const HeroSlide({
     super.key,
     required this.children,
-    this.imageAsset,
+    this.image,
     this.imageLabel,
     this.topOverlayAlpha = 0,
   });
@@ -23,7 +22,7 @@ class HeroSlide extends StatelessWidget {
   static const double minHeight = 208;
 
   final List<Widget> children;
-  final String? imageAsset;
+  final ImageProvider? image;
 
   /// Verilmezse görsel ekran okuyucuya bildirilmez.
   final String? imageLabel;
@@ -33,7 +32,7 @@ class HeroSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String? imageAsset = this.imageAsset;
+    final ImageProvider? image = this.image;
 
     return Stack(
       fit: StackFit.passthrough,
@@ -49,10 +48,10 @@ class HeroSlide extends StatelessWidget {
             ),
           ),
         ),
-        if (imageAsset != null) ...[
+        if (image != null) ...[
           Positioned.fill(
-            child: Image.asset(
-              imageAsset,
+            child: Image(
+              image: image,
               fit: BoxFit.cover,
               semanticLabel: imageLabel,
               excludeFromSemantics: imageLabel == null,
@@ -100,7 +99,7 @@ class WhiteDeskSlide extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return HeroSlide(
-      imageAsset: AppAssets.heroMountain,
+      image: const AssetImage(AppAssets.heroMountain),
       imageLabel: 'Gün doğumunda Ağrı Dağı manzarası',
       children: [
         StatusBadge(
@@ -159,7 +158,7 @@ class MayorSlide extends StatelessWidget {
     return GestureDetector(
       onTap: open,
       child: HeroSlide(
-        imageAsset: MayorContent.photo,
+        image: const AssetImage(MayorContent.photo),
         imageLabel: '${MayorContent.name}, makam odasında',
         topOverlayAlpha: 0.2,
         children: [
@@ -201,7 +200,7 @@ class NewsSlide extends StatelessWidget {
     return GestureDetector(
       onTap: open,
       child: HeroSlide(
-        imageAsset: article.imageAsset,
+        image: article.image,
         topOverlayAlpha: 0.5,
         children: [
           Text(

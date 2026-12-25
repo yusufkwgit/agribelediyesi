@@ -1,7 +1,7 @@
 import 'package:agri_belediyesi/app/app.dart';
-import 'package:agri_belediyesi/features/news/data/models/news_article.dart';
 import 'package:agri_belediyesi/features/news/data/repositories/news_repository.dart';
 import 'package:agri_belediyesi/features/news/presentation/widgets/news_card.dart';
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,7 +95,7 @@ void main() {
     expect(find.text('Haber Detayı'), findsWidgets);
     expect(find.textContaining(gardenTitle), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byTooltip('Geri'));
     await tester.pumpAndSettle();
     expect(find.text('Son Haberler'), findsOneWidget);
 

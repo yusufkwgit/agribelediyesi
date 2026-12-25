@@ -9,4 +9,7 @@ public class AppUser : IdentityUser
 
     /// <summary>Pasif kullanıcı giriş yapamaz ve oturumunu yenileyemez.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Geçici şifreyle açılan hesap, şifresini değiştirene kadar başka işlem yapamaz.</summary>
+    public bool MustChangePassword { get; set; }
 }

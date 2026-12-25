@@ -1,22 +1,37 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../features/auth/auth_session.dart';
+import '../features/auth/change_password_page.dart';
 import '../features/auth/panel_user.dart';
+import 'routes.dart';
 
-/// Panel sayfalarının ortak iskeleti: üst çubuk ve hesap menüsü.
+/// Panel sayfalarının ortak iskeleti: üst çubuk, hesap menüsü ve bölüm
+/// sayfalarında gezinme (geniş ekranda yan çubuk, dar ekranda çekmece).
 class PanelScaffold extends StatelessWidget {
   const PanelScaffold({
     super.key,
     required this.title,
     required this.body,
+    this.section,
     this.floatingActionButton,
+    this.canChangePassword = true,
   });
 
   final String title;
   final Widget body;
+
+  /// Bölümün adresi; bölüm sayfalarında verilir. Formlarda verilmez; böylece kaydedilmemiş
+  /// değişiklikler menüden çıkarak kaybedilemez.
+  final String? section;
   final Widget? floatingActionButton;
+
+  /// Hesap menüsünde şifre değiştirme seçeneği gösterilir.
+  final bool canChangePassword;
+
+  static const double _wideWidth = 840;
 
   Future<void> _logout(BuildContext context) async {
     try {
@@ -31,6 +46,14 @@ class PanelScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final PanelUser? user = context.watch<AuthSession>().user;
+    final List<PanelSection> sections =
+        section == null || user == null ? const [] : sectionsFor(user);
+    final int index = sections.indexWhere((s) => s.route == section);
+    // Yetkisiz bir bölümün adresi açıldıysa menüde seçili bölüm yoktur.
+    final int? selected = index < 0 ? null : index;
+    // Gezinme çubuğu en az iki bölüm ister.
+    final bool hasMenu = sections.length > 1;
+    final bool isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
 
     return Scaffold(
       appBar: AppBar(
@@ -44,6 +67,16 @@ class PanelScaffold extends StatelessWidget {
                 enabled: false,
                 child: Text('${user?.fullName}\n${user?.email}'),
               ),
+              if (canChangePassword)
+                PopupMenuItem(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ChangePasswordPage(),
+                    ),
+                  ),
+                  child: const Text('Şifre değiştir'),
+                ),
               PopupMenuItem(
                 onTap: () => _logout(context),
                 child: const Text('Çıkış yap'),
@@ -53,8 +86,61 @@ class PanelScaffold extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
         ],
       ),
+      drawer: hasMenu && !isWide
+          ? _SectionDrawer(sections: sections, selected: selected)
+          : null,
       floatingActionButton: floatingActionButton,
-      body: SafeArea(child: body),
+      body: SafeArea(
+        child: !hasMenu || !isWide
+            ? body
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  NavigationRail(
+                    backgroundColor: context.palette.surface,
+                    labelType: NavigationRailLabelType.all,
+                    selectedIndex: selected,
+                    onDestinationSelected: (index) =>
+                        context.go(sections[index].route),
+                    destinations: [
+                      for (final PanelSection section in sections)
+                        NavigationRailDestination(
+                          icon: Icon(section.icon),
+                          label: Text(section.label),
+                        ),
+                    ],
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: body),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _SectionDrawer extends StatelessWidget {
+  const _SectionDrawer({required this.sections, required this.selected});
+
+  final List<PanelSection> sections;
+  final int? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationDrawer(
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        Navigator.pop(context);
+        context.go(sections[index].route);
+      },
+      children: [
+        const SizedBox(height: AppSpacing.lg),
+        for (final PanelSection section in sections)
+          NavigationDrawerDestination(
+            icon: Icon(section.icon),
+            label: Text(section.label),
+          ),
+      ],
     );
   }
 }
@@ -65,18 +151,18 @@ class PanelList extends StatelessWidget {
     super.key,
     required this.children,
     this.bottomPadding = AppSpacing.xl,
+    this.maxWidth = 860,
   });
-
-  static const double _maxWidth = 860;
 
   final List<Widget> children;
   final double bottomPadding;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double side = ((constraints.maxWidth - _maxWidth) / 2)
+        final double side = ((constraints.maxWidth - maxWidth) / 2)
             .clamp(AppSpacing.pageMargin, double.infinity);
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -92,6 +178,42 @@ class PanelList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Listelerdeki dokunulabilir satır.
+class PanelCard extends StatelessWidget {
+  const PanelCard({super.key, required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = context.palette;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      elevation: 0,
+      color: palette.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: palette.border),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }

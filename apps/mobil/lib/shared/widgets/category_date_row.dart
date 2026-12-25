@@ -25,9 +25,7 @@ class CategoryDateRow extends StatelessWidget {
       children: [
         StatusBadge(label: category),
         Text(
-          showTime
-              ? '${DateFormatter.long(date)} · ${DateFormatter.time(date)}'
-              : DateFormatter.long(date),
+          showTime ? DateFormatter.dateTime(date) : DateFormatter.long(date),
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],

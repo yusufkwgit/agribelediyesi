@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
-import '../../data/models/tender.dart';
 
 /// İhale ilanı satırı; dokununca ilan detayı açılır.
 class TenderTile extends StatelessWidget {
@@ -16,6 +15,7 @@ class TenderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final DateTime? tenderAt = tender.tenderAt;
 
     return AppCard(
       onTap: () => context.push(AppRoutes.tenderDetail(tender.id)),
@@ -40,6 +40,11 @@ class TenderTile extends StatelessWidget {
                   'Yayın: ${DateFormatter.long(tender.publishedAt)}',
                   style: textTheme.bodySmall,
                 ),
+                if (tenderAt != null)
+                  Text(
+                    'İhale: ${DateFormatter.dateTime(tenderAt)}',
+                    style: textTheme.bodySmall,
+                  ),
               ],
             ),
           ),

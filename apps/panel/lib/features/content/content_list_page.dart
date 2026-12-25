@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/panel_scaffold.dart';
-import 'admin_announcement.dart';
-import 'admin_announcement_repository.dart';
+import '../../app/routes.dart';
+import 'admin_content.dart';
+import 'content_repository.dart';
+import 'content_type.dart';
 
 enum _StatusFilter {
   all('Tümü'),
@@ -16,25 +18,27 @@ enum _StatusFilter {
 
   final String label;
 
-  bool matches(AdminAnnouncement item) => switch (this) {
+  bool matches(AdminContent item) => switch (this) {
         all => true,
         published => item.isPublished,
         draft => !item.isPublished,
       };
 }
 
-class AnnouncementListPage extends StatefulWidget {
-  const AnnouncementListPage({super.key});
+class ContentListPage extends StatefulWidget {
+  const ContentListPage({super.key, required this.type});
+
+  final ContentType type;
 
   @override
-  State<AnnouncementListPage> createState() => _AnnouncementListPageState();
+  State<ContentListPage> createState() => _ContentListPageState();
 }
 
-class _AnnouncementListPageState extends State<AnnouncementListPage> {
-  late final AdminAnnouncementRepository _repository =
-      context.read<AdminAnnouncementRepository>();
+class _ContentListPageState extends State<ContentListPage> {
+  ContentType get _type => widget.type;
+  late final ContentRepository _repository = context.read<ContentRepository>();
 
-  List<AdminAnnouncement>? _items;
+  List<AdminContent>? _items;
   String? _error;
   String _query = '';
   _StatusFilter _filter = _StatusFilter.all;
@@ -54,7 +58,7 @@ class _AnnouncementListPageState extends State<AnnouncementListPage> {
 
   Future<void> _load() async {
     try {
-      final List<AdminAnnouncement> items = await _repository.fetchAll();
+      final List<AdminContent> items = await _repository.fetchAll(_type);
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -65,11 +69,11 @@ class _AnnouncementListPageState extends State<AnnouncementListPage> {
     }
   }
 
-  Future<void> _delete(AdminAnnouncement item) async {
+  Future<void> _delete(AdminContent item) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Duyuru silinsin mi?'),
+        title: Text('${_type.singular} silinsin mi?'),
         content: Text('“${item.title}” kalıcı olarak silinecek.'),
         actions: [
           TextButton(
@@ -88,9 +92,9 @@ class _AnnouncementListPageState extends State<AnnouncementListPage> {
       ),
     );
     if (confirmed != true) return;
-    String message = 'Duyuru silindi.';
+    String message = '${_type.singular} silindi.';
     try {
-      await _repository.delete(item.id);
+      await _repository.delete(_type, item.id);
     } on ApiException catch (error) {
       message = error.message;
     }
@@ -99,20 +103,23 @@ class _AnnouncementListPageState extends State<AnnouncementListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final List<AdminAnnouncement> visible = [
-      for (final AdminAnnouncement item in _items ?? const [])
+    final List<AdminContent> visible = [
+      for (final AdminContent item in _items ?? const [])
         if (_filter.matches(item) &&
-            SearchText.normalize('${item.title} ${item.summary}')
-                .contains(_query))
+            SearchText.normalize(
+              '${item.title} ${item.summary} ${item.schedule?.venue ?? ''} '
+              '${item.tender?.number ?? ''}',
+            ).contains(_query))
           item,
     ];
 
     return PanelScaffold(
-      title: 'Duyurular',
+      title: _type.plural,
+      section: _type.route,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go('/duyurular/yeni'),
+        onPressed: () => context.go(PanelRoutes.newItem(_type)),
         icon: const Icon(Icons.add),
-        label: const Text('Yeni duyuru'),
+        label: Text('Yeni ${_type.singularLower}'),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -120,9 +127,9 @@ class _AnnouncementListPageState extends State<AnnouncementListPage> {
           bottomPadding: 96,
           children: [
             TextField(
-              decoration: const InputDecoration(
-                hintText: 'Duyuru ara…',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: '${_type.plural} içinde ara…',
+                prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (value) =>
                   setState(() => _query = SearchText.normalize(value)),
@@ -150,12 +157,16 @@ class _AnnouncementListPageState extends State<AnnouncementListPage> {
             else if (visible.isEmpty)
               StatusMessage(
                 text: _items!.isEmpty
-                    ? 'Henüz duyuru yok. İlk duyuruyu ekleyin.'
-                    : 'Aramanıza uygun duyuru bulunamadı.',
+                    ? 'Henüz ${_type.singularLower} yok. İlk kaydı ekleyin.'
+                    : 'Aramanıza uygun kayıt bulunamadı.',
               )
             else
-              for (final AdminAnnouncement item in visible)
-                _AnnouncementRow(item: item, onDelete: () => _delete(item)),
+              for (final AdminContent item in visible)
+                _ContentRow(
+                  type: _type,
+                  item: item,
+                  onDelete: () => _delete(item),
+                ),
           ],
         ),
       ),
@@ -163,71 +174,70 @@ class _AnnouncementListPageState extends State<AnnouncementListPage> {
   }
 }
 
-class _AnnouncementRow extends StatelessWidget {
-  const _AnnouncementRow({required this.item, required this.onDelete});
+class _ContentRow extends StatelessWidget {
+  const _ContentRow({
+    required this.type,
+    required this.item,
+    required this.onDelete,
+  });
 
-  final AdminAnnouncement item;
+  final ContentType type;
+  final AdminContent item;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final AppPalette palette = context.palette;
-    final String status = item.isPublished
-        ? 'Yayında · ${DateFormatter.long(item.publishedAt!)}'
-        : 'Taslak · ${DateFormatter.long(item.updatedAt)}';
+    final EventSchedule? schedule = item.schedule;
+    final DateTime? publishedAt = item.publishedAt;
+    final DateTime? tenderAt = item.tender?.tenderAt;
+    final String? detail = tenderAt != null
+        ? 'İhale: ${DateFormatter.dateTime(tenderAt)}'
+        : type.categories[item.category] ?? item.category;
+    final String date = schedule != null
+        ? DateFormatter.range(schedule.startsAt, schedule.endsAt)
+        : DateFormatter.long(
+            item.isPublished && publishedAt != null
+                ? publishedAt
+                : item.updatedAt,
+          );
+    final (String label, Color color) = switch (item) {
+      AdminContent(isPublished: false) => ('Taslak', palette.warning),
+      AdminContent(isPast: true) => ('Geçmiş', palette.textSecondary),
+      _ => ('Yayında', palette.success),
+    };
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      elevation: 0,
-      color: palette.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(color: palette.border),
-      ),
-      child: InkWell(
-        onTap: () => context.go('/duyurular/${item.id}'),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return PanelCard(
+      onTap: () => context.go(PanelRoutes.item(type, item.id)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.title, style: textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.md,
                   children: [
-                    Text(item.title, style: textTheme.titleMedium),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.md,
-                      children: [
-                        Text(item.category.label, style: textTheme.bodySmall),
-                        Text(
-                          status,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: item.isPublished
-                                ? palette.success
-                                : palette.warning,
-                          ),
-                        ),
-                      ],
+                    if (detail != null)
+                      Text(detail, style: textTheme.bodySmall),
+                    Text(
+                      '$label · $date',
+                      style: textTheme.bodySmall?.copyWith(color: color),
                     ),
                   ],
                 ),
-              ),
-              IconButton(
-                tooltip: 'Sil',
-                onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          IconButton(
+            tooltip: 'Sil',
+            onPressed: onDelete,
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
       ),
     );
   }

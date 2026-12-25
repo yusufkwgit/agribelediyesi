@@ -17,6 +17,39 @@
 Geliştirmede veritabanı (LocalDB) ve ilk yönetici açılışta oluşturulur.
 Canlı ortamda migration elle uygulanır.
 
+Diğer kullanıcıları yönetici panelden ekler. API bir geçici şifre üretir; kullanıcı ilk
+girişte kendi şifresini belirler. Yetkisi veya durumu değişen kullanıcının açık
+oturumları hemen kapanır.
+
+Yüklenen görseller varsayılan olarak `backend/AgriBelediyesi.Api/uploads` klasöründe
+tutulur ve Git'e girmez. Canlıda `Uploads:Path` ile uygulama klasörünün dışında bir
+yer verin (yeni sürüm yüklenirken silinmesin) ve bu klasörü veritabanıyla birlikte
+yedekleyin.
+
+## Canlı veritabanı: migration ve seed sırası
+
+API canlıda migration çalıştırmaz. Sıra önemlidir:
+
+1. Veritabanının (ve varsa `Uploads:Path` klasörünün) yedeğini alın, API'yi durdurun.
+2. Migration betiğini geliştirme bilgisayarında üretin (`dotnet-ef` aracı gerekir).
+   Betik yalnızca eksik migration'ları uygular:
+
+   ```powershell
+   $env:ASPNETCORE_ENVIRONMENT = "Development"
+   dotnet ef migrations script --idempotent --project backend/AgriBelediyesi.Api -o migrations.sql
+   ```
+
+3. Betiği uygulayın. Tabloları ve rolleri oluşturur:
+   `sqlcmd -S <sunucu> -d <veritabanı> -I -b -f 65001 -i migrations.sql`
+4. İhale ilanlarını ekleyin (bir kez):
+   `sqlcmd -S <sunucu> -d <veritabanı> -I -b -f 65001 -i backend/seed/ihaleler.sql`
+   Aynı bağlantılı ilanı tekrar eklemez, ama panelden silinmiş olanı geri getirir.
+5. Yeni API sürümünü başlatın. Hiç yönetici yoksa ilk yönetici `Admin:Email` ve
+   `Admin:Password` ayarlarından bu açılışta oluşur; sonra bu ayarları kaldırın.
+
+`-f 65001` Türkçe karakterler, `-I` filtreli indeksler, `-b` ise hatada durmak için
+gereklidir.
+
 ## Uygulamaları çalıştırma
 
 Önce API çalışıyor olmalı.

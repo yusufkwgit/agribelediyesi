@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/widgets/list_status.dart';
 import '../../../../core/widgets/section_header.dart';
-import '../../data/models/news_article.dart';
 import '../providers/news_provider.dart';
 import 'news_card.dart';
 

@@ -10,4 +10,6 @@ public static class AppRoles
 
     /// <summary>Vatandaş talepleri.</summary>
     public const string WhiteDesk = "BeyazMasa";
+
+    public static readonly IReadOnlyList<string> All = [Admin, Press, WhiteDesk];
 }

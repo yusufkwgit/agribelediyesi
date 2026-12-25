@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:agri_ortak/agri_ortak.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -41,6 +43,39 @@ void main() {
     expect(sent.url.toString(), 'http://api.test:5099/api/x?limit=2');
     expect(sent.headers['Authorization'], 'Bearer abc');
     expect(jsonDecode(utf8.decode(sent.bodyBytes)), {'ad': 'Ağrı'});
+  });
+
+  test('dosya ham bayt olarak gönderilir', () async {
+    late http.Request sent;
+    final ApiClient client = ApiClient(
+      baseUrl: Uri.parse('http://api.test'),
+      httpClient: MockClient((request) async {
+        sent = request;
+        return http.Response('', 204);
+      }),
+    );
+    await client.send('POST', '/', body: Uint8List.fromList([1, 200]));
+    expect(sent.headers['Content-Type'], 'application/octet-stream');
+    expect(sent.bodyBytes, [1, 200]);
+  });
+
+  test('haber görselinin adresi API adresiyle tamamlanır', () {
+    NewsArticle parse(String? imageUrl) => NewsArticle.fromJson(
+          {
+            'id': '1',
+            'title': 'Başlık',
+            'summary': 'Özet',
+            'category': 'parks',
+            'imageUrl': imageUrl,
+            'publishedAt': '2026-12-17T09:30:00Z',
+          },
+          baseUrl: Uri.parse('http://api.test:5099'),
+        );
+    expect(
+      (parse('/uploads/a.jpg').image! as NetworkImage).url,
+      'http://api.test:5099/uploads/a.jpg',
+    );
+    expect(parse(null).image, isNull);
   });
 
   test('hata yanıtları okunur mesaja çevrilir', () async {

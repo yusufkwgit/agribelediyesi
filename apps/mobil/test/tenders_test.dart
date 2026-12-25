@@ -1,9 +1,9 @@
 import 'package:agri_belediyesi/app/app.dart';
 import 'package:agri_belediyesi/core/widgets/module_header.dart';
 import 'package:agri_belediyesi/features/home/presentation/widgets/statistics_section.dart';
-import 'package:agri_belediyesi/features/tenders/data/models/tender.dart';
 import 'package:agri_belediyesi/features/tenders/data/repositories/tender_repository.dart';
 import 'package:agri_belediyesi/features/tenders/presentation/widgets/tender_tile.dart';
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

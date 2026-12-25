@@ -9,18 +9,15 @@ import '../../../contacts/data/contacts_content.dart';
 import '../../../contacts/data/models/contact_entry.dart';
 import '../../../e_municipality/data/e_municipality_content.dart';
 import '../../../e_municipality/data/models/e_municipality_service.dart';
-import '../../../events/data/models/event.dart';
 import '../../../events/data/repositories/event_repository.dart';
 import '../../../home/data/home_content.dart';
 import '../../../home/data/models/home_shortcut.dart';
 import '../../../mayor/data/mayor_content.dart';
-import '../../../news/data/models/news_article.dart';
 import '../../../news/data/repositories/news_repository.dart';
 import '../../../obituaries/data/models/obituary.dart';
 import '../../../obituaries/data/repositories/obituary_repository.dart';
 import '../../../pharmacies/data/models/pharmacy.dart';
 import '../../../pharmacies/data/repositories/pharmacy_repository.dart';
-import '../../../tenders/data/models/tender.dart';
 import '../../../tenders/data/repositories/tender_repository.dart';
 import '../../../transport/data/models/bus_line.dart';
 import '../../../transport/data/repositories/transport_repository.dart';
@@ -211,7 +208,7 @@ class LocalSearchRepository implements SearchRepository {
             subtitle: '${DateFormatter.long(item.startsAt)} · ${item.venue}',
             category: SearchCategory.events,
             route: AppRoutes.eventDetail(item.id),
-            keywords: item.type,
+            keywords: item.category.label,
           ),
       ];
 

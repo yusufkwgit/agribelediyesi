@@ -1,9 +1,9 @@
 import 'package:agri_belediyesi/app/app.dart';
 import 'package:agri_belediyesi/features/home/presentation/widgets/hero_banner.dart';
 import 'package:agri_belediyesi/features/home/presentation/widgets/hero_slide.dart';
-import 'package:agri_belediyesi/features/news/data/models/news_article.dart';
 import 'package:agri_belediyesi/features/news/data/repositories/news_repository.dart';
 import 'package:agri_belediyesi/core/constants/app_constants.dart';
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +24,7 @@ class _ManyNewsRepository extends MockNewsRepository {
             title: 'Uzun başlıklı deneme haberi numara $i ' * 3,
             category: NewsCategory.social,
             publishedAt: DateTime(2026, 12, 20 - i),
-            imageAsset: i == 2 ? 'assets/images/yok.png' : null,
+            image: i == 2 ? const AssetImage('assets/images/yok.png') : null,
           ),
       ];
 }
@@ -139,7 +139,7 @@ void main() {
       expect(find.text('Haber Detayı'), findsWidgets, reason: target);
 
       await tester.pump(HeroBanner.autoPlayInterval * 2);
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Geri'));
       await tester.pumpAndSettle();
       expect(activeDot(tester, 5), 2, reason: target);
     }

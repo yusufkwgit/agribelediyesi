@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/category_filter_bar.dart';
 import '../../../../shared/widgets/module_page.dart';
-import '../../data/models/news_article.dart';
 import '../../data/repositories/news_repository.dart';
 import '../providers/news_provider.dart';
 import '../widgets/news_list.dart';

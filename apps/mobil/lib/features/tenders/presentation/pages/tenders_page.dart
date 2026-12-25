@@ -7,7 +7,6 @@ import '../../../../core/widgets/info_bar.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../shared/utils/external_launcher.dart';
 import '../../../../shared/widgets/module_page.dart';
-import '../../data/models/tender.dart';
 import '../../data/repositories/tender_repository.dart';
 import '../providers/tenders_provider.dart';
 import '../widgets/tender_tile.dart';
@@ -51,7 +50,7 @@ class _TendersView extends StatelessWidget {
         else ...[
           InfoBar(
             label: 'Son ${tenders.length} ilan',
-            info: 'Şartname ve ihale tarihi resmi sayfada',
+            info: 'İlan metni ve şartname resmi sayfada',
           ),
           for (final Tender item in tenders) ...[
             const SizedBox(height: AppSpacing.md),
@@ -62,7 +61,7 @@ class _TendersView extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => ExternalLauncher.open(
             context,
-            MockTenderRepository.allTendersUrl,
+            allTendersUrl,
             errorMessage: 'Belediye sitesi açılamadı.',
           ),
           icon: const Icon(Icons.open_in_new, size: 16),

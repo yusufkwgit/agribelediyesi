@@ -10,6 +10,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<NewsArticle> News => Set<NewsArticle>();
+    public DbSet<Event> Events => Set<Event>();
+    public DbSet<Tender> Tenders => Set<Tender>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<DateTime>().HaveConversion<UtcConverter>();
@@ -23,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<RefreshToken>(token =>
         {
             token.Property(t => t.TokenHash).HasMaxLength(64);
+            token.Property(t => t.Stamp).HasMaxLength(64);
             token.HasIndex(t => t.TokenHash).IsUnique();
             token.HasIndex(t => t.SessionId);
             token.HasOne(t => t.User).WithMany().HasForeignKey(t => t.UserId);
@@ -34,6 +38,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             announcement.Property(a => a.Summary).HasMaxLength(500);
             announcement.Property(a => a.Category).HasConversion<string>().HasMaxLength(30);
             announcement.HasIndex(a => new { a.IsPublished, a.PublishedAt });
+        });
+
+        builder.Entity<NewsArticle>(news =>
+        {
+            news.Property(n => n.Title).HasMaxLength(200);
+            news.Property(n => n.Summary).HasMaxLength(500);
+            news.Property(n => n.Category).HasConversion<string>().HasMaxLength(30);
+            news.Property(n => n.ImageUrl).HasMaxLength(100);
+            news.HasIndex(n => new { n.IsPublished, n.PublishedAt });
+        });
+
+        builder.Entity<Event>(item =>
+        {
+            item.Property(e => e.Title).HasMaxLength(200);
+            item.Property(e => e.Venue).HasMaxLength(200);
+            item.Property(e => e.Category).HasConversion<string>().HasMaxLength(30);
+            item.Property(e => e.ImageUrl).HasMaxLength(100);
+            item.HasIndex(e => new { e.IsPublished, e.VisibleUntil });
+        });
+
+        builder.Entity<Tender>(tender =>
+        {
+            tender.Property(t => t.Title).HasMaxLength(200);
+            tender.Property(t => t.Summary).HasMaxLength(500);
+            tender.Property(t => t.Number).HasMaxLength(100);
+            tender.Property(t => t.OfficialUrl).HasMaxLength(1000);
+            tender.HasIndex(t => new { t.IsPublished, t.PublishedAt });
         });
 
         // Kimlikler sabit olmalı; aksi halde her migration rolleri değiştirir.

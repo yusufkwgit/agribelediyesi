@@ -38,6 +38,18 @@ abstract final class DateFormatter {
   static String time(DateTime date) =>
       '${_twoDigits(date.hour)}:${_twoDigits(date.minute)}';
 
+  /// Örnek: `09 Aralık 2026 · 14:00`
+  static String dateTime(DateTime date) => '${long(date)} · ${time(date)}';
+
+  /// Örnek: `09 Aralık 2026 · 14:00 – 16:00`. Bitiş başka gündeyse tarihi de yazılır.
+  static String range(DateTime start, DateTime? end) {
+    if (end == null) return dateTime(start);
+    final bool isSameDay = start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day;
+    return '${dateTime(start)} – ${isSameDay ? time(end) : dateTime(end)}';
+  }
+
   /// Örnek: `ARA`
   static String shortMonth(DateTime date) => _shortMonths[date.month - 1];
 

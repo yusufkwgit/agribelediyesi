@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../shared/widgets/category_date_row.dart';
-import '../../data/models/news_article.dart';
+import '../../../../shared/widgets/content_image.dart';
 
 /// Haber kartı. Görseli olan haberler üstte görselle, olmayanlar sağ oklu
 /// satır olarak gösterilir. [isFeatured] büyük görsel, büyük başlık ve özet
@@ -19,7 +19,7 @@ class NewsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final String? imageAsset = article.imageAsset;
+    final ImageProvider? image = article.image;
     final String? summary = article.summary;
 
     final Widget content = Column(
@@ -52,18 +52,14 @@ class NewsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (imageAsset != null)
+          if (image != null)
             AspectRatio(
               aspectRatio: isFeatured ? 2 : 2.5,
-              child: Image.asset(
-                imageAsset,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-              ),
+              child: ContentImage(image: image),
             ),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: imageAsset != null
+            child: image != null
                 ? content
                 : Row(
                     children: [

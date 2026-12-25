@@ -1,6 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
 
 /// Etkinlikler ekranının durumu.

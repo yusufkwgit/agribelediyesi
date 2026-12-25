@@ -26,3 +26,6 @@ key.properties
 build/
 .dart_tool/
 node_modules/
+
+# Yüklenen görseller
+/backend/AgriBelediyesi.Api/uploads/

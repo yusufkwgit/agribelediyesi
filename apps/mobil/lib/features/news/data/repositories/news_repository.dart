@@ -1,5 +1,7 @@
+import 'package:agri_ortak/agri_ortak.dart';
+import 'package:flutter/painting.dart';
+
 import '../../../../core/constants/app_constants.dart';
-import '../models/news_article.dart';
 
 /// Haber verisine erişim sözleşmesi.
 abstract interface class NewsRepository {
@@ -9,7 +11,37 @@ abstract interface class NewsRepository {
   Future<NewsArticle?> findById(String id);
 }
 
-/// Tasarımdaki örnek içerikleri döndüren sahte veri kaynağı.
+/// Haberleri belediye API'sinden okur.
+class ApiNewsRepository implements NewsRepository {
+  const ApiNewsRepository(this._api);
+
+  static const String _path = '/api/news';
+
+  final ApiClient _api;
+
+  @override
+  Future<List<NewsArticle>> fetchAll() async {
+    final Object? json = await _api.send('GET', _path);
+    return [for (final Object? item in json! as List<dynamic>) _parse(item)];
+  }
+
+  @override
+  Future<NewsArticle?> findById(String id) async {
+    try {
+      return _parse(await _api.send('GET', '$_path/$id'));
+    } on ApiException catch (error) {
+      if (error.isNotFound) return null;
+      rethrow;
+    }
+  }
+
+  NewsArticle _parse(Object? json) => NewsArticle.fromJson(
+        json! as Map<String, dynamic>,
+        baseUrl: _api.baseUrl,
+      );
+}
+
+/// Testlerde kullanılan örnek haberler.
 class MockNewsRepository implements NewsRepository {
   const MockNewsRepository();
 
@@ -21,14 +53,14 @@ class MockNewsRepository implements NewsRepository {
           'alanlar vatandaşların hizmetine sunuldu.',
       category: NewsCategory.parks,
       publishedAt: DateTime(2026, 12, 17),
-      imageAsset: AppAssets.newsPark,
+      image: const AssetImage(AppAssets.newsPark),
     ),
     NewsArticle(
       id: '2',
       title: "Fırat Mahallesi 927. Sokak'ta 200 Metrelik Hat Yenilendi",
       category: NewsCategory.infrastructure,
       publishedAt: DateTime(2026, 12, 15),
-      imageAsset: AppAssets.newsWaterLine,
+      image: const AssetImage(AppAssets.newsWaterLine),
     ),
     NewsArticle(
       id: '3',

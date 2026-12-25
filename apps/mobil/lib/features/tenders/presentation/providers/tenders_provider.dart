@@ -1,5 +1,6 @@
+import 'package:agri_ortak/agri_ortak.dart';
+
 import '../../../../shared/providers/loadable_provider.dart';
-import '../../data/models/tender.dart';
 import '../../data/repositories/tender_repository.dart';
 
 /// İhale İlanları ekranının durumu.

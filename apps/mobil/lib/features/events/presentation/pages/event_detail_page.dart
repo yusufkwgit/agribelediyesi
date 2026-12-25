@@ -1,10 +1,13 @@
+import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../shared/widgets/detail_placeholder_page.dart';
+import '../../../../app/router/app_routes.dart';
+import '../../../../shared/widgets/article_page.dart';
 import '../../data/repositories/event_repository.dart';
+import '../widgets/event_info.dart';
 
-/// Etkinlik Detayı ekranı (yer tutucu).
+/// Etkinliğin zamanını, yerini ve açıklamasını gösterir.
 class EventDetailPage extends StatelessWidget {
   const EventDetailPage({super.key, required this.eventId});
 
@@ -12,11 +15,24 @@ class EventDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DetailPlaceholderPage(
+    return ArticlePage(
       title: 'Etkinlik Detayı',
-      message: 'Etkinliğin ayrıntıları yakında bu ekranda yer alacaktır.',
-      loadItemTitle: () async =>
-          (await context.read<EventRepository>().findById(eventId))?.title,
+      fallbackRoute: AppRoutes.events,
+      errorMessage: 'Etkinlik yüklenemedi.',
+      missingMessage: 'Bu etkinlik yayında değil.',
+      load: () async {
+        final Event? item =
+            await context.read<EventRepository>().findById(eventId);
+        if (item == null) return null;
+        return Article(
+          category: item.category.label,
+          date: item.startsAt,
+          title: item.title,
+          content: item.content,
+          image: item.image,
+          details: EventInfo(event: item, showTime: true),
+        );
+      },
     );
   }
 }

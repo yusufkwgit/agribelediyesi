@@ -1,0 +1,42 @@
+using AgriBelediyesi.Api.Data;
+using Microsoft.AspNetCore.Authorization;
+
+namespace AgriBelediyesi.Api.Features.Auth;
+
+/// <summary>
+/// Yetki kuralları. <see cref="SignedIn"/> dışındakiler, geçici şifresini henüz
+/// değiştirmemiş kullanıcıları da reddeder. Bu yüzden uçlarda
+/// <c>[Authorize(Roles = …)]</c> yerine bu kurallar kullanılmalıdır.
+/// </summary>
+public static class AppPolicies
+{
+    /// <summary>Şifre değiştirme ve kendi profilini okuma için.</summary>
+    public const string SignedIn = "SignedIn";
+
+    public const string ManageContent = "ManageContent";
+    public const string ManageUsers = "ManageUsers";
+
+    public static IServiceCollection AddAppPolicies(this IServiceCollection services)
+    {
+        services.AddAuthorizationBuilder()
+            .AddPolicy(SignedIn, policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(ManageContent, policy => Ready(policy).RequireRole(AppRoles.Admin, AppRoles.Press))
+            .AddPolicy(ManageUsers, policy => Ready(policy).RequireRole(AppRoles.Admin))
+            .SetDefaultPolicy(Ready(new AuthorizationPolicyBuilder()).Build())
+            // Açıkça [AllowAnonymous] denmeyen her uç giriş ister.
+            .SetFallbackPolicy(Ready(new AuthorizationPolicyBuilder()).Build());
+        return services;
+    }
+
+    private static AuthorizationPolicyBuilder Ready(AuthorizationPolicyBuilder policy) => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => !context.User.HasClaim(c => c.Type == AppClaims.MustChangePassword));
+}
+
+public static class AppClaims
+{
+    public const string MustChangePassword = "pwd_change";
+
+    /// <summary>Kullanıcının güvenlik damgasının özeti; bkz. <see cref="SessionStamp"/>.</summary>
+    public const string Stamp = "stamp";
+}

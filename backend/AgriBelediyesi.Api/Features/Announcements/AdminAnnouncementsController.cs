@@ -1,4 +1,5 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ namespace AgriBelediyesi.Api.Features.Announcements;
 
 /// <summary>Yönetim panelinin uçları; taslakları da döndürür.</summary>
 [ApiController]
-[Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Press}")]
+[Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/announcements")]
 public class AdminAnnouncementsController(AppDbContext db, TimeProvider clock) : ControllerBase
 {

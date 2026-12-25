@@ -4,18 +4,30 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../features/announcements/admin_announcement_repository.dart';
-import '../features/announcements/announcement_form_page.dart';
-import '../features/announcements/announcement_list_page.dart';
 import '../features/auth/auth_session.dart';
+import '../features/auth/change_password_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/content/content_form_page.dart';
+import '../features/content/content_list_page.dart';
+import '../features/content/content_repository.dart';
+import '../features/content/content_type.dart';
+import '../features/content/image_field.dart';
+import '../features/users/user_form_page.dart';
+import '../features/users/user_list_page.dart';
+import '../features/users/user_repository.dart';
 import 'panel_scaffold.dart';
+import 'routes.dart';
 
 /// Panelin kök widget'ı. Oturum durumu hangi ekranın açılacağını belirler.
 class PanelApp extends StatefulWidget {
-  const PanelApp({super.key, required this.session});
+  const PanelApp({
+    super.key,
+    required this.session,
+    this.pickImage = pickImageFromDevice,
+  });
 
   final AuthSession session;
+  final ImagePick pickImage;
 
   @override
   State<PanelApp> createState() => _PanelAppState();
@@ -26,19 +38,46 @@ class _PanelAppState extends State<PanelApp> {
     initialLocation: '/duyurular',
     routes: [
       GoRoute(path: '/', redirect: (_, __) => '/duyurular'),
+      for (final ContentType type in ContentType.values)
+        GoRoute(
+          path: type.route,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: ContentListPage(type: type),
+          ),
+          routes: [
+            GoRoute(
+              path: 'yeni',
+              builder: (_, __) => ContentFormPage(type: type),
+            ),
+            GoRoute(
+              path: ':id',
+              builder: (_, state) => ContentFormPage(
+                key: ValueKey(state.pathParameters['id']),
+                type: type,
+                itemId: state.pathParameters['id'],
+              ),
+            ),
+          ],
+        ),
       GoRoute(
-        path: '/duyurular',
-        builder: (_, __) => const AnnouncementListPage(),
+        path: PanelRoutes.users,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const _AdminOnly(child: UserListPage()),
+        ),
         routes: [
           GoRoute(
             path: 'yeni',
-            builder: (_, __) => const AnnouncementFormPage(),
+            builder: (_, __) => const _AdminOnly(child: UserFormPage()),
           ),
           GoRoute(
             path: ':id',
-            builder: (_, state) => AnnouncementFormPage(
-              key: ValueKey(state.pathParameters['id']),
-              announcementId: state.pathParameters['id'],
+            builder: (_, state) => _AdminOnly(
+              child: UserFormPage(
+                key: ValueKey(state.pathParameters['id']),
+                userId: state.pathParameters['id'],
+              ),
             ),
           ),
         ],
@@ -70,8 +109,12 @@ class _PanelAppState extends State<PanelApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthSession>.value(value: widget.session),
-        ChangeNotifierProvider<AdminAnnouncementRepository>(
-          create: (_) => AdminAnnouncementRepository(widget.session),
+        Provider<ImagePick>.value(value: widget.pickImage),
+        ChangeNotifierProvider<ContentRepository>(
+          create: (_) => ContentRepository(widget.session),
+        ),
+        ChangeNotifierProvider<UserRepository>(
+          create: (_) => UserRepository(widget.session),
         ),
       ],
       child: MaterialApp.router(
@@ -116,7 +159,12 @@ class _AuthGate extends StatelessWidget {
           key: ValueKey('login'),
           child: LoginPage(),
         ),
-      AuthStatus.signedIn when !session.user!.canManageContent =>
+      AuthStatus.signedIn when session.user!.mustChangePassword =>
+        const _OwnOverlay(
+          key: ValueKey('change-password'),
+          child: ChangePasswordPage(isRequired: true),
+        ),
+      AuthStatus.signedIn when sectionsFor(session.user!).isEmpty =>
         const _OwnOverlay(
           key: ValueKey('no-access'),
           child: PanelScaffold(
@@ -131,6 +179,31 @@ class _AuthGate extends StatelessWidget {
         ),
       AuthStatus.signedIn => child,
     };
+  }
+}
+
+/// Adresi elle yazan yetkisiz kullanıcıya formu göstermez.
+class _AdminOnly extends StatelessWidget {
+  const _AdminOnly({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isAllowed = context.select<AuthSession, bool>(
+      (session) => session.user?.canManageUsers ?? false,
+    );
+    return isAllowed
+        ? child
+        : const PanelScaffold(
+            title: 'Kullanıcılar',
+            section: PanelRoutes.users,
+            body: Center(
+              child: StatusMessage(
+                text: 'Bu bölüm yalnızca yöneticilere açık.',
+              ),
+            ),
+          );
   }
 }
 

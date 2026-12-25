@@ -1,9 +1,7 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AgriBelediyesi.Api.Data;
-using AgriBelediyesi.Api.Features.Auth;
 
 namespace AgriBelediyesi.Api.Tests;
 
@@ -12,15 +10,7 @@ public class AnnouncementTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private const string AdminUrl = "/api/admin/announcements";
     private readonly HttpClient _public = factory.NewClient();
 
-    private async Task<HttpClient> SignIn(string? role)
-    {
-        var client = factory.NewClient();
-        var response = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(await factory.CreateUserAsync(role: role), ApiFactory.Password));
-        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
-        return client;
-    }
+    private Task<HttpClient> SignIn(string? role) => factory.SignInAsync(role);
 
     private static object Body(string title = "Su kesintisi", bool published = false, string category = "infrastructure") =>
         new { title, summary = "Özet", content = "Tam metin", category, isPublished = published };

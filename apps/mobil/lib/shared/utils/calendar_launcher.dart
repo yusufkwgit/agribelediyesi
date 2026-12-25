@@ -12,12 +12,12 @@ abstract final class CalendarLauncher {
     required String title,
     required DateTime startsAt,
     required String location,
+    DateTime? endsAt,
   }) {
-    final DateTime endsAt = startsAt.add(defaultDuration);
     return Uri.https('calendar.google.com', '/calendar/render', {
       'action': 'TEMPLATE',
       'text': title,
-      'dates': '${_format(startsAt)}/${_format(endsAt)}',
+      'dates': '${_format(startsAt)}/${_format(endsAt ?? startsAt.add(defaultDuration))}',
       'ctz': 'Europe/Istanbul',
       'location': location,
     });
@@ -28,10 +28,16 @@ abstract final class CalendarLauncher {
     required String title,
     required DateTime startsAt,
     required String location,
+    DateTime? endsAt,
   }) {
     return ExternalLauncher.open(
       context,
-      buildUri(title: title, startsAt: startsAt, location: location),
+      buildUri(
+        title: title,
+        startsAt: startsAt,
+        endsAt: endsAt,
+        location: location,
+      ),
       errorMessage: 'Takvim açılamadı.',
     );
   }

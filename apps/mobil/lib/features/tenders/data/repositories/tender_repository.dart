@@ -1,4 +1,7 @@
-import '../models/tender.dart';
+import 'package:agri_ortak/agri_ortak.dart';
+
+/// Belediye sitesindeki tüm ilanların listesi.
+final Uri allTendersUrl = Uri.https('www.agri.bel.tr', '/ihale-ilanlari/');
 
 /// İhale ilanları veri kaynağı.
 abstract interface class TenderRepository {
@@ -8,15 +11,39 @@ abstract interface class TenderRepository {
   Future<Tender?> findById(String id);
 }
 
-/// Belediye sitesindeki "İhale İlanları" listesinin ilk sayfasından alınmış
-/// örnek kayıtlar (21 Aralık 2026). Gerçek sistem bağlanınca bu sınıf
-/// sitenin ya da belediye sisteminin verisini okuyan bir sınıfla değiştirilir.
+/// İhale ilanlarını belediye API'sinden okur.
+class ApiTenderRepository implements TenderRepository {
+  const ApiTenderRepository(this._api);
+
+  static const String _path = '/api/tenders';
+
+  final ApiClient _api;
+
+  @override
+  Future<List<Tender>> fetchAll() async {
+    final Object? json = await _api.send('GET', _path);
+    return [
+      for (final Object? item in json! as List<dynamic>)
+        Tender.fromJson(item! as Map<String, dynamic>),
+    ];
+  }
+
+  @override
+  Future<Tender?> findById(String id) async {
+    try {
+      final Object? json = await _api.send('GET', '$_path/$id');
+      return Tender.fromJson(json! as Map<String, dynamic>);
+    } on ApiException catch (error) {
+      if (error.isNotFound) return null;
+      rethrow;
+    }
+  }
+}
+
+/// Testlerde kullanılan, belediye sitesindeki "İhale İlanları" listesinin ilk
+/// sayfasından alınmış örnek kayıtlar (21 Aralık 2026).
 class MockTenderRepository implements TenderRepository {
   const MockTenderRepository();
-
-  /// Sitedeki tüm ilanların listesi.
-  static final Uri allTendersUrl =
-      Uri.https('www.agri.bel.tr', '/ihale-ilanlari/');
 
   static Uri _page(String slug, String id) =>
       Uri.https('www.agri.bel.tr', '/ihale/$slug/$id/');

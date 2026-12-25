@@ -64,6 +64,44 @@ class AuthSession extends ChangeNotifier {
     await _signOut();
   }
 
+  /// Diğer cihazlardaki oturumlar kapanır, bu cihaz yeni oturumla devam eder.
+  Future<void> changePassword(String current, String next) async {
+    // Başka sekme aynı anda yenileme yapıp yeni cookie'yi ezmesin.
+    Future<void> request() => runExclusive(
+          () async => _accept(
+            await _api.send(
+              'POST',
+              '/api/auth/change-password',
+              body: {
+                'currentPassword': current,
+                'newPassword': next,
+                'useCookie': _store.usesCookie,
+              },
+              accessToken: _accessToken,
+            ),
+          ),
+        );
+    try {
+      return await request();
+    } on ApiException catch (error) {
+      if (!error.isUnauthorized) rethrow;
+    }
+    await _refresh();
+    await request();
+  }
+
+  /// Kullanıcı kendi kaydını değiştirince hesap bilgilerini tazeler.
+  /// Başarısız olursa bilgiler sonraki token yenilemesinde güncellenir.
+  Future<void> reloadUser() async {
+    try {
+      final Object? json = await send('GET', '/api/auth/me');
+      _user = PanelUser.fromJson(json! as Map<String, dynamic>);
+      notifyListeners();
+    } on ApiException {
+      return;
+    }
+  }
+
   /// Oturum açmış kullanıcı adına istek gönderir.
   Future<Object?> send(String method, String path, {Object? body}) async {
     final String? token = _accessToken;

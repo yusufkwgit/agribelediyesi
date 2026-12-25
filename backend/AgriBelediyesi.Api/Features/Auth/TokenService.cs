@@ -49,7 +49,8 @@ public class TokenService(
             .Where(t => t.Id == token.Id && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
 
-        if (claimed == 0 || token.ExpiresAt <= now || !token.User!.IsActive)
+        if (claimed == 0 || token.ExpiresAt <= now || !token.User!.IsActive ||
+            token.Stamp != SessionStamp.Of(token.User))
         {
             await RevokeSessionAsync(token.SessionId);
             await transaction.CommitAsync();
@@ -89,6 +90,7 @@ public class TokenService(
             SessionId = sessionId,
             UserId = user.Id,
             TokenHash = Hash(raw),
+            Stamp = SessionStamp.Of(user),
             CreatedAt = now,
             ExpiresAt = refreshExpiresAt,
         });
@@ -100,8 +102,10 @@ public class TokenService(
             new(JwtRegisteredClaimNames.Sub, user.Id),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new(JwtRegisteredClaimNames.Name, user.FullName),
+            new(AppClaims.Stamp, SessionStamp.Of(user)),
             .. roles.Select(role => new Claim("role", role)),
         ];
+        if (user.MustChangePassword) claims.Add(new Claim(AppClaims.MustChangePassword, "true"));
         var accessToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = _options.Issuer,
@@ -116,7 +120,7 @@ public class TokenService(
         });
 
         return new IssuedTokens(accessToken, accessExpiresAt, raw, refreshExpiresAt,
-            new UserResponse(user.Id, user.Email!, user.FullName, roles));
+            new UserResponse(user.Id, user.Email!, user.FullName, roles, user.MustChangePassword));
     }
 
     private static string Hash(string raw) =>

@@ -4,11 +4,13 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using AgriBelediyesi.Api.Data;
 using AgriBelediyesi.Api.Features.Auth;
+using AgriBelediyesi.Api.Features.Images;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,7 +33,8 @@ builder.Services.AddIdentityCore<AppUser>(options =>
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    .AddErrorDescriber<TurkishIdentityErrors>();
 
 builder.Services.AddOptions<JwtOptions>()
     .BindConfiguration(JwtOptions.Section)
@@ -39,6 +42,8 @@ builder.Services.AddOptions<JwtOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddSingleton<ImageStore>();
+builder.Services.AddScoped<ContentImages>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -55,11 +60,26 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             NameClaimType = "name",
             RoleClaimType = "role",
         };
+        bearer.Events = new JwtBearerEvents
+        {
+            // Pasife alınan veya yetkisi değişen kullanıcı token süresinin dolmasını beklemez.
+            OnTokenValidated = async context =>
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var id = context.Principal!.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+                var user = await db.Users.Where(u => u.Id == id)
+                    .Select(u => new { u.IsActive, u.SecurityStamp })
+                    .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+                if (user is not { IsActive: true } ||
+                    !context.Principal.HasClaim(AppClaims.Stamp, SessionStamp.Of(user.SecurityStamp)))
+                {
+                    context.Fail("Oturum geçersiz.");
+                }
+            },
+        };
     });
 
-// Açıkça [AllowAnonymous] denmeyen her uç giriş ister.
-builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
-    new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddAppPolicies();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -104,6 +124,14 @@ else
 }
 
 app.UseCors();
+app.UseStaticFiles(new StaticFileOptions
+{
+    RequestPath = ImageStore.UrlPrefix,
+    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<ImageStore>().Folder),
+    // Dosya adları tekrar kullanılmaz; içerik hiç değişmez.
+    OnPrepareResponse = context =>
+        context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable",
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

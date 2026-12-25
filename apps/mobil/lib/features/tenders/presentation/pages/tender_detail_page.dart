@@ -7,7 +7,6 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../shared/utils/external_launcher.dart';
 import '../../../../shared/widgets/module_page.dart';
-import '../../data/models/tender.dart';
 import '../../data/repositories/tender_repository.dart';
 
 /// İhale ilanı detayı. İlan metni ve şartname belediye sitesinde açılır.
@@ -21,7 +20,9 @@ class TenderDetailPage extends StatefulWidget {
 }
 
 class _TenderDetailPageState extends State<TenderDetailPage> {
-  late final Future<Tender?> _tender =
+  late Future<Tender?> _tender = _load();
+
+  Future<Tender?> _load() =>
       context.read<TenderRepository>().findById(widget.tenderId);
 
   @override
@@ -36,14 +37,18 @@ class _TenderDetailPageState extends State<TenderDetailPage> {
           title: 'İhale Detayı',
           fallbackRoute: AppRoutes.tenders,
           children: [
-            if (tender != null)
+            if (tender != null && done)
               _TenderDetails(tender: tender)
             else
               ListStatus(
                 isLoading: !done,
-                errorMessage: null,
-                emptyMessage: 'İhale ilanı bulunamadı.',
-                onRetry: () {},
+                errorMessage: done && snapshot.hasError
+                    ? 'İhale ilanı yüklenemedi.'
+                    : null,
+                emptyMessage: 'Bu ihale ilanı yayında değil.',
+                onRetry: () => setState(() {
+                  _tender = _load();
+                }),
               ),
           ],
         );
@@ -62,6 +67,7 @@ class _TenderDetails extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final String? number = tender.number;
     final String? summary = tender.summary;
+    final DateTime? tenderAt = tender.tenderAt;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,6 +82,11 @@ class _TenderDetails extends StatelessWidget {
                 label: 'Yayın tarihi',
                 value: DateFormatter.long(tender.publishedAt),
               ),
+              if (tenderAt != null)
+                _InfoRow(
+                  label: 'İhale tarihi',
+                  value: DateFormatter.dateTime(tenderAt),
+                ),
               if (number != null) _InfoRow(label: 'İhale no', value: number),
               if (summary != null) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -86,8 +97,8 @@ class _TenderDetails extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          'İlanın tam metni, şartname, ihale tarihi ve başvuru koşulları '
-          'belediyenin resmi sitesinde yer alır.',
+          'İlanın tam metni, şartname ve başvuru koşulları resmi ilan '
+          'sayfasında yer alır.',
           style: textTheme.bodySmall,
         ),
         const SizedBox(height: AppSpacing.md),

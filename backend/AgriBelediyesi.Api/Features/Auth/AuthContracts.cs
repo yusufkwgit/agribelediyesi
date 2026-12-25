@@ -19,4 +19,10 @@ public record AuthResponse(
     string? RefreshToken,
     UserResponse User);
 
-public record UserResponse(string Id, string Email, string FullName, IReadOnlyList<string> Roles);
+public record UserResponse(
+    string Id, string Email, string FullName, IReadOnlyList<string> Roles, bool MustChangePassword);
+
+public record ChangePasswordRequest(
+    [Required, MaxLength(128)] string CurrentPassword,
+    [Required, MaxLength(128)] string NewPassword,
+    bool UseCookie = false);

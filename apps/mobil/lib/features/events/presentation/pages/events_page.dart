@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../shared/widgets/module_page.dart';
-import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
 import '../providers/events_provider.dart';
 import '../widgets/event_tile.dart';

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
-import '../../data/models/event.dart';
 
 /// Tarih kutusu, başlık, saat ve mekân içeren etkinlik satırı.
 class EventTile extends StatelessWidget {

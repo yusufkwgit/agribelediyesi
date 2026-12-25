@@ -97,8 +97,11 @@ void main() {
       await tester.tap(find.text('Çocuklar İçin Kış Masalları Tiyatrosu'));
       await tester.pumpAndSettle();
       expect(find.text('Etkinlik Detayı'), findsWidgets);
+      expect(find.text('24 Aralık 2026 · 13:00'), findsOneWidget);
+      expect(find.text('Kültür ve Kongre Merkezi'), findsOneWidget);
+      expect(find.text('Takvime Ekle'), findsOneWidget);
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Geri'));
       await tester.pumpAndSettle();
       expect(find.text('Yaklaşan Etkinlikler'), findsOneWidget);
     });
@@ -113,6 +116,17 @@ void main() {
       expect(uri.queryParameters['text'], 'Panel & Söyleşi');
       expect(uri.queryParameters['dates'], '20261219T140000/20261219T150000');
       expect(uri.queryParameters['ctz'], 'Europe/Istanbul');
+
+      final Uri withEnd = CalendarLauncher.buildUri(
+        title: 'Panel',
+        startsAt: DateTime(2026, 12, 19, 14),
+        endsAt: DateTime(2026, 12, 20, 18),
+        location: 'Kültür Merkezi',
+      );
+      expect(
+        withEnd.queryParameters['dates'],
+        '20261219T140000/20261220T180000',
+      );
     });
   });
 }
