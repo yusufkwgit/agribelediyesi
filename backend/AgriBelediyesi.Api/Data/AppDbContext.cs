@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser>(options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<AccountCode> AccountCodes => Set<AccountCode>();
     public DbSet<Announcement> Announcements => Set<Announcement>();
     public DbSet<NewsArticle> News => Set<NewsArticle>();
     public DbSet<Event> Events => Set<Event>();
@@ -36,6 +37,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             token.HasIndex(t => t.TokenHash).IsUnique();
             token.HasIndex(t => t.SessionId);
             token.HasOne(t => t.User).WithMany().HasForeignKey(t => t.UserId);
+        });
+
+        builder.Entity<AccountCode>(code =>
+        {
+            code.Property(c => c.Purpose).HasConversion<string>().HasMaxLength(20);
+            code.Property(c => c.CodeHash).HasMaxLength(200);
+            code.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId);
         });
 
         builder.Entity<Announcement>(announcement =>
@@ -112,6 +120,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             request.Property(r => r.Reply).HasMaxLength(2000);
             request.HasIndex(r => r.TrackingCode).IsUnique();
             request.HasIndex(r => new { r.Status, r.CreatedAt });
+            request.HasOne<AppUser>().WithMany().HasForeignKey(r => r.CitizenId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<BusRoute>(route =>

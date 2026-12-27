@@ -8,6 +8,14 @@ abstract final class AppRoutes {
   static const String city = '/sehir';
   static const String profile = '/profil';
 
+  // Vatandaş hesabı
+  static const String login = '$profile/giris';
+  static const String register = '$profile/kayit';
+  static const String forgotPassword = '$profile/sifremi-unuttum';
+  static const String changePassword = '$profile/sifre-degistir';
+  static const String deleteAccount = '$profile/hesabi-sil';
+  static const String privacyNotice = '$profile/kvkk';
+
   // Modül sayfaları
   static const String news = '/haberler';
   static const String announcements = '/duyurular';

@@ -33,6 +33,9 @@ public class CitizenRequest
     /// <summary>Talebi sorgulamanın tek anahtarı; bkz. <see cref="Data.TrackingCode"/>.</summary>
     public required string TrackingCode { get; set; }
 
+    /// <summary>Girişli gönderildiyse vatandaş hesabı; hesap silinince boşalır.</summary>
+    public string? CitizenId { get; set; }
+
     public RequestCategory Category { get; set; }
     public required string Description { get; set; }
     public required string Neighborhood { get; set; }

@@ -4,6 +4,8 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using AgriBelediyesi.Api.Data;
 using AgriBelediyesi.Api.Features.Auth;
+using AgriBelediyesi.Api.Features.Citizens;
+using AgriBelediyesi.Api.Features.Email;
 using AgriBelediyesi.Api.Features.Images;
 using AgriBelediyesi.Api.Features.Requests;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -43,6 +45,8 @@ builder.Services.AddOptions<JwtOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<AccountCodes>();
+builder.Services.AddEmail(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<ContentImages>();
 
@@ -86,6 +90,7 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     AddPerMinute(AuthController.LoginRateLimit, "RateLimit:LoginPerMinute", 10);
+    AddPerMinute(CitizenAccountController.RateLimit, "RateLimit:CitizenAccountPerMinute", 60);
     AddPerMinute(RequestsController.CreateRateLimit, "RateLimit:RequestsPerMinute", 10);
     AddPerMinute(RequestsController.TrackRateLimit, "RateLimit:TrackingPerMinute", 120);
 

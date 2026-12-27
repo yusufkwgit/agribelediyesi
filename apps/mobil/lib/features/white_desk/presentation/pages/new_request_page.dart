@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../shared/widgets/module_page.dart';
+import '../../../account/data/account_session.dart';
 import '../../../city_guide/data/models/city_guide.dart';
 import '../../../city_guide/data/models/city_place.dart';
 import '../../../city_guide/data/repositories/city_guide_repository.dart';
@@ -31,7 +32,9 @@ class _NewRequestPageState extends State<NewRequestPage> {
   final GlobalKey<FormState> _form = GlobalKey<FormState>();
   final TextEditingController _locationNote = TextEditingController();
   final TextEditingController _description = TextEditingController();
-  final TextEditingController _fullName = TextEditingController();
+  late final TextEditingController _fullName = TextEditingController(
+    text: context.read<AccountSession>().user?.fullName,
+  );
   final TextEditingController _phone = TextEditingController();
 
   List<String> _neighborhoods = const [_otherNeighborhood];
@@ -43,6 +46,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
   @override
   void initState() {
     super.initState();
+    _fullName; // Hesaptaki ad form açılırken okunur.
     _loadNeighborhoods();
   }
 

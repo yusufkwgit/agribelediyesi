@@ -117,7 +117,10 @@ class ApiClient {
         ].join('\n');
       }
       final Object? detail = json['detail'];
-      if (statusCode < 500 && detail is String) return detail;
+      // 503, geçici bir durumu vatandaşa anlatan bilinçli bir yanıttır.
+      if ((statusCode < 500 || statusCode == 503) && detail is String) {
+        return detail;
+      }
     }
     return switch (statusCode) {
       401 => 'Oturumunuz sona erdi. Lütfen yeniden giriş yapın.',

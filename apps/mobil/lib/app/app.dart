@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_constants.dart';
+import '../features/account/data/account_session.dart';
+import '../features/account/data/citizen_token_store.dart';
 import '../features/announcements/data/repositories/announcement_repository.dart';
 import '../features/application_guides/data/repositories/application_guide_repository.dart';
 import '../features/city_guide/data/repositories/city_guide_repository.dart';
@@ -26,6 +28,7 @@ import 'router/app_router.dart';
 class AgriBelediyesiApp extends StatefulWidget {
   const AgriBelediyesiApp({
     super.key,
+    this.accountSession,
     this.announcementRepository = const MockAnnouncementRepository(),
     this.applicationGuideRepository = const MockApplicationGuideRepository(),
     this.busRouteRepository = const MockBusRouteRepository(),
@@ -42,6 +45,8 @@ class AgriBelediyesiApp extends StatefulWidget {
     this.initialThemeMode = ThemeMode.light,
   });
 
+  /// Verilmezse kaydı olmayan bir misafir oturumu kullanılır.
+  final AccountSession? accountSession;
   final AnnouncementRepository announcementRepository;
   final ApplicationGuideRepository applicationGuideRepository;
   final BusRouteRepository busRouteRepository;
@@ -72,8 +77,21 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
   late final WhiteDeskRepository _whiteDeskRepository =
       widget.whiteDeskRepository ?? MockWhiteDeskRepository();
 
+  late final AccountSession _account = widget.accountSession ??
+      AccountSession(
+        api: ApiClient(baseUrl: ApiConfig.baseUrl),
+        tokenStore: MemoryTokenStore(),
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    _account.restore();
+  }
+
   @override
   void dispose() {
+    if (widget.accountSession == null) _account.dispose();
     if (widget.router == null) _router.dispose();
     super.dispose();
   }
@@ -102,9 +120,11 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
         ChangeNotifierProvider<ThemeProvider>(
           create: (_) => ThemeProvider(initialMode: widget.initialThemeMode),
         ),
+        ChangeNotifierProvider<AccountSession>.value(value: _account),
         ChangeNotifierProvider<WhiteDeskProvider>(
           create: (_) => WhiteDeskProvider(
             whiteDeskRepository: _whiteDeskRepository,
+            account: _account,
           )..load(),
         ),
         ChangeNotifierProvider<HomeProvider>(

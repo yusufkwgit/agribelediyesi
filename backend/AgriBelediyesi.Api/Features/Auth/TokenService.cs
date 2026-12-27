@@ -33,13 +33,14 @@ public class TokenService(
     /// Token'ı yenisiyle değiştirir. Daha önce kullanılmış bir token gelirse çalınmış
     /// sayılır ve o oturumun tamamı kapatılır. Geçersizse <c>null</c> döner.
     /// </summary>
-    public async Task<IssuedTokens?> RefreshAsync(string rawToken)
+    public async Task<IssuedTokens?> RefreshAsync(string rawToken, bool isCitizen = false)
     {
         var hash = Hash(rawToken);
         var token = await db.RefreshTokens.AsNoTracking()
             .Include(t => t.User)
             .SingleOrDefaultAsync(t => t.TokenHash == hash);
-        if (token is null) return null;
+        // Vatandaş token'ı panel ucunda, personelinki vatandaş ucunda geçmez.
+        if (token is null || token.User!.IsCitizen != isCitizen) return null;
 
         await using var transaction = await db.Database.BeginTransactionAsync();
 
@@ -49,7 +50,7 @@ public class TokenService(
             .Where(t => t.Id == token.Id && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
 
-        if (claimed == 0 || token.ExpiresAt <= now || !token.User!.IsActive ||
+        if (claimed == 0 || token.ExpiresAt <= now || !token.User.IsActive ||
             token.Stamp != SessionStamp.Of(token.User))
         {
             await RevokeSessionAsync(token.SessionId);
@@ -106,6 +107,7 @@ public class TokenService(
             .. roles.Select(role => new Claim("role", role)),
         ];
         if (user.MustChangePassword) claims.Add(new Claim(AppClaims.MustChangePassword, "true"));
+        if (user.IsCitizen) claims.Add(new Claim(AppClaims.Citizen, "true"));
         var accessToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = _options.Issuer,

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:agri_ortak/agri_ortak.dart';
 
+import '../../../account/data/account_session.dart';
 import '../tracking_code_store.dart';
 
 /// Vatandaşın formda girdiği bilgiler.
@@ -18,11 +19,11 @@ typedef NewRequest = ({
 
 /// Beyaz Masa talepleri veri kaynağı. Başarısızlık [ApiException] olarak yansır.
 abstract interface class WhiteDeskRepository {
-  /// Bu cihazdan izlenen taleplerin güncel hâli.
+  /// Hesaptaki ve bu cihazdan izlenen taleplerin güncel hâli.
   Future<List<CitizenRequest>> fetchRequests();
 
-  /// Talebi takip koduyla sorgular ve izlenenlere ekler.
-  Future<CitizenRequest> track(String code);
+  /// Talebi takip koduyla sorgular; [remember] ise izlenenlere ekler.
+  Future<CitizenRequest> track(String code, {bool remember = true});
 
   /// Talebi gönderir; dönen kayıtta takip kodu bulunur.
   Future<CitizenRequest> submit(NewRequest request);
@@ -32,34 +33,42 @@ abstract interface class WhiteDeskRepository {
 class ApiWhiteDeskRepository implements WhiteDeskRepository {
   const ApiWhiteDeskRepository(
     this._api, {
+    AccountSession? account,
     TrackingCodeStore codes = const DeviceTrackingCodeStore(),
-  }) : _codes = codes;
+  })  : _account = account,
+        _codes = codes;
 
   static const String _path = '/api/requests';
   static final RegExp _invalidCharacters = RegExp('[^A-Za-z0-9-]');
 
   final ApiClient _api;
+  final AccountSession? _account;
   final TrackingCodeStore _codes;
 
   @override
   Future<List<CitizenRequest>> fetchRequests() async {
-    final List<CitizenRequest?> requests = await Future.wait([
-      for (final String code in await _codes.read()) _fetchIfExists(code),
+    final List<CitizenRequest> own = await _fetchFromAccount();
+    final Set<String> known = {for (final item in own) item.trackingCode};
+    final List<CitizenRequest?> tracked = await Future.wait([
+      for (final String code in await _codes.read())
+        if (!known.contains(code)) _fetchIfExists(code),
     ]);
-    return requests.nonNulls.toList();
+    return [...own, ...tracked.nonNulls];
   }
 
   @override
-  Future<CitizenRequest> track(String code) async {
+  Future<CitizenRequest> track(String code, {bool remember = true}) async {
     final CitizenRequest request = await _fetch(code);
-    await _remember(request);
+    if (remember) await _remember(request);
     return request;
   }
 
   @override
   Future<CitizenRequest> submit(NewRequest request) async {
     final Uint8List? photo = request.photo;
-    final Object? json = await _api.send(
+    final AccountSession? account = _account;
+    final bool isSignedIn = account != null && await account.ensureReady();
+    final Object? json = await (isSignedIn ? account.send : _api.send)(
       'POST',
       _path,
       body: {
@@ -74,8 +83,19 @@ class ApiWhiteDeskRepository implements WhiteDeskRepository {
     );
     final CitizenRequest created =
         CitizenRequest.fromJson(json! as Map<String, dynamic>);
-    await _remember(created);
+    // Hesaptaki talep cihaza yazılmaz; çıkış yapınca cihazda izi kalmaz.
+    if (!isSignedIn) await _remember(created);
     return created;
+  }
+
+  Future<List<CitizenRequest>> _fetchFromAccount() async {
+    final AccountSession? account = _account;
+    if (account == null || !await account.ensureReady()) return const [];
+    final Object? json = await account.send('GET', '/api/citizen/requests');
+    return [
+      for (final Object? item in json! as List<dynamic>)
+        CitizenRequest.fromJson(item! as Map<String, dynamic>),
+    ];
   }
 
   Future<CitizenRequest> _fetch(String code) async {
@@ -135,7 +155,8 @@ class MockWhiteDeskRepository implements WhiteDeskRepository {
   Future<List<CitizenRequest>> fetchRequests() async => List.of(_requests);
 
   @override
-  Future<CitizenRequest> track(String code) async => _requests.firstWhere(
+  Future<CitizenRequest> track(String code, {bool remember = true}) async =>
+      _requests.firstWhere(
         (request) => request.trackingCode == code,
         orElse: () => throw const ApiException(
           'Bu koda ait talep bulunamadı.',

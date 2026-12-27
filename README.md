@@ -30,6 +30,27 @@ Beyaz Masa fotoğrafları herkese açık sunulmaz; aynı yerdeki `uploads-ozel` 
 (`Uploads:Path` değerinin sonuna `-ozel` eklenir) durur. Kişisel veri içerebilen bu
 klasörü web sunucusundan yayımlamayın, yedeğini de erişimi sınırlı bir yerde tutun.
 
+## Vatandaş hesabı ve e-posta
+
+Mobil uygulamada giriş isteğe bağlıdır. Vatandaş hesapları personelinkilerden ayrıdır:
+panele giremez, paneldeki kullanıcı listesinde görünmez.
+
+Doğrulama ve şifre sıfırlama kodları e-postayla gider. Geliştirmede SMTP ayarı yoksa
+ileti gönderilmez, **API günlüğüne yazılır** (`E-POSTA (gönderilmedi)` kutusunu arayın).
+Diğer ortamlarda kodlar günlüğe yazılmaz; SMTP ayarlanana kadar kayıt ve şifre
+sıfırlama 503 döner. Ayarlar (şifreyi depoya yazmayın):
+
+```
+Smtp__Host=smtp.ornek.bel.tr
+Smtp__Port=587
+Smtp__From=uygulama@ornek.bel.tr
+Smtp__User=...
+Smtp__Password=...
+```
+
+Yayından önce uygulamadaki KVKK aydınlatma metni belediyenin onayladığı metinle
+değiştirilmelidir: `privacy_notice_page.dart`.
+
 ## Canlı veritabanı: migration ve seed sırası
 
 API canlıda migration çalıştırmaz. Sıra önemlidir:

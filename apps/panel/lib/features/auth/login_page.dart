@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'auth_session.dart';
-import 'password_field.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});

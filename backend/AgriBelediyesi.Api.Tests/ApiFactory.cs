@@ -1,10 +1,13 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AgriBelediyesi.Api.Data;
 using AgriBelediyesi.Api.Features.Auth;
+using AgriBelediyesi.Api.Features.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +25,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string PrivateUploadsPath => $"{UploadsPath}-ozel";
 
+    public FakeEmailSender Emails { get; } = new();
+
     protected virtual int LoginPerMinute => 1000;
     protected virtual int RequestsPerMinute => 1000;
 
@@ -37,6 +42,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimit:LoginPerMinute", LoginPerMinute.ToString());
         builder.UseSetting("RateLimit:RequestsPerMinute", RequestsPerMinute.ToString());
         builder.UseSetting("RateLimit:TrackingPerMinute", RequestsPerMinute.ToString());
+        builder.UseSetting("RateLimit:CitizenAccountPerMinute", LoginPerMinute.ToString());
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
     }
 
     // Cookie'nin Secure olması nedeniyle https; cookie'ler testlerde elle taşınır.
@@ -87,6 +94,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Directory.Delete(UploadsPath, recursive: true);
         Directory.Delete(PrivateUploadsPath, recursive: true);
     }
+}
+
+/// <summary>Gönderilen iletileri bellekte tutar.</summary>
+public class FakeEmailSender : IEmailSender
+{
+    public ConcurrentQueue<EmailMessage> Sent { get; } = new();
+    public bool IsAvailable { get; set; } = true;
+    public void Send(EmailMessage message) => Sent.Enqueue(message);
 }
 
 public class StrictLoginFactory : ApiFactory

@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/icon_box.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../shared/providers/theme_provider.dart';
+import '../../../account/presentation/widgets/account_section.dart';
 
-/// "Profil" sekmesi. Hesap oluşturma ileride eklenecek; şimdilik uygulama
-/// ayarlarını (tema) içerir.
+/// "Profil" sekmesi: vatandaş hesabı ve uygulama ayarları (tema).
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -22,29 +21,7 @@ class ProfilePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.pageMargin),
         children: [
-          AppCard(
-            child: Row(
-              children: [
-                const IconBox(
-                    icon: Icons.person_outline, size: 56, iconSize: 30),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Misafir Kullanıcı', style: textTheme.titleMedium),
-                      const SizedBox(height: AppSpacing.xs / 2),
-                      Text(
-                        'Profil oluşturma yakında eklenecek. Uygulamanın tüm '
-                        'bölümlerini giriş yapmadan kullanabilirsiniz.',
-                        style: textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const AccountSection(),
           const SizedBox(height: AppSpacing.xl),
           const SectionHeader(title: 'Görünüm'),
           const SizedBox(height: AppSpacing.sm),

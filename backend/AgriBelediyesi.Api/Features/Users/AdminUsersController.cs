@@ -9,7 +9,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 namespace AgriBelediyesi.Api.Features.Users;
 
 /// <summary>
-/// Panel kullanıcıları. Kullanıcı silinmez, pasife alınır. Yönetici kendi yetkisini
+/// Panel kullanıcıları; vatandaş hesapları burada görünmez. Kullanıcı silinmez, pasife alınır. Yönetici kendi yetkisini
 /// ve durumunu değiştiremez; böylece sistemde her zaman bir yönetici kalır.
 /// </summary>
 [ApiController]
@@ -24,14 +24,14 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
             from link in db.UserRoles
             join role in db.Roles on link.RoleId equals role.Id
             select new { link.UserId, role.Name }).ToListAsync(ct)).ToLookup(r => r.UserId, r => r.Name!);
-        var all = await db.Users.AsNoTracking().OrderBy(u => u.FullName).ToListAsync(ct);
+        var all = await db.Users.AsNoTracking().Where(u => !u.IsCitizen).OrderBy(u => u.FullName).ToListAsync(ct);
         return all.Select(u => ToResponse(u, roles[u.Id])).ToList();
     }
 
     [HttpGet("{id}")]
     public async Task<ActionResult<AdminUser>> Get(string id)
     {
-        var user = await users.FindByIdAsync(id);
+        var user = await FindAsync(id);
         return user is null ? NotFound() : ToResponse(user, await users.GetRolesAsync(user));
     }
 
@@ -50,6 +50,9 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync();
+        // Başkasının bu adresle açıp doğrulamadığı vatandaş kaydı personeli engellemesin.
+        if (await users.FindByEmailAsync(email) is { IsCitizen: true, EmailConfirmed: false } unconfirmed)
+            await users.DeleteAsync(unconfirmed);
         var result = await users.CreateAsync(user, password);
         if (result.Succeeded) result = await users.AddToRolesAsync(user, request.Roles.Distinct());
         if (!result.Succeeded) return Invalid(result);
@@ -62,7 +65,7 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
     [HttpPut("{id}")]
     public async Task<ActionResult<AdminUser>> Update(string id, SaveUserRequest request)
     {
-        var user = await users.FindByIdAsync(id);
+        var user = await FindAsync(id);
         if (user is null) return NotFound();
 
         var oldRoles = await users.GetRolesAsync(user);
@@ -95,7 +98,7 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
     [HttpPost("{id}/reset-password")]
     public async Task<ActionResult<UserWithPassword>> ResetPassword(string id)
     {
-        var user = await users.FindByIdAsync(id);
+        var user = await FindAsync(id);
         if (user is null) return NotFound();
         if (IsSelf(id))
         {
@@ -113,6 +116,9 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
             ? new UserWithPassword(ToResponse(user, await users.GetRolesAsync(user)), password)
             : Invalid(result);
     }
+
+    private async Task<AppUser?> FindAsync(string id) =>
+        await users.FindByIdAsync(id) is { IsCitizen: false } user ? user : null;
 
     private bool IsSelf(string id) => User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value == id;
 

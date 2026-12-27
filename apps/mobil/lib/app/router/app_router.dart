@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/placeholder_page.dart';
+import '../../features/account/presentation/pages/change_password_page.dart';
+import '../../features/account/presentation/pages/delete_account_page.dart';
+import '../../features/account/presentation/pages/forgot_password_page.dart';
+import '../../features/account/presentation/pages/login_page.dart';
+import '../../features/account/presentation/pages/privacy_notice_page.dart';
+import '../../features/account/presentation/pages/register_page.dart';
 import '../../features/announcements/presentation/pages/announcement_detail_page.dart';
 import '../../features/announcements/presentation/pages/announcements_page.dart';
 import '../../features/application_guides/presentation/pages/application_guide_detail_page.dart';
@@ -212,6 +218,30 @@ abstract final class AppRouter {
                 GoRoute(
                   path: AppRoutes.profile,
                   builder: (context, state) => const ProfilePage(),
+                ),
+                GoRoute(
+                  path: AppRoutes.login,
+                  builder: (context, state) => const LoginPage(),
+                ),
+                GoRoute(
+                  path: AppRoutes.register,
+                  builder: (context, state) => const RegisterPage(),
+                ),
+                GoRoute(
+                  path: AppRoutes.forgotPassword,
+                  builder: (context, state) => const ForgotPasswordPage(),
+                ),
+                GoRoute(
+                  path: AppRoutes.changePassword,
+                  builder: (context, state) => const ChangePasswordPage(),
+                ),
+                GoRoute(
+                  path: AppRoutes.deleteAccount,
+                  builder: (context, state) => const DeleteAccountPage(),
+                ),
+                GoRoute(
+                  path: AppRoutes.privacyNotice,
+                  builder: (context, state) => const PrivacyNoticePage(),
                 ),
               ],
             ),

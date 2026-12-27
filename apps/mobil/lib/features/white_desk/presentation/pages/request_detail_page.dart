@@ -53,7 +53,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
     if (!mounted) return;
     String? error;
     try {
-      await context.read<WhiteDeskProvider>().track(widget.trackingCode);
+      await context.read<WhiteDeskProvider>().refresh(widget.trackingCode);
     } on ApiException catch (exception) {
       error = exception.message;
     }

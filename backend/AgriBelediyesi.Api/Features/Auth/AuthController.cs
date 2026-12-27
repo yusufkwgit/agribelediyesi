@@ -23,7 +23,7 @@ public class AuthController(
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
         var user = await users.FindByEmailAsync(request.Email);
-        if (user is null)
+        if (user is not { IsCitizen: false })
         {
             // Yanıt süresinden e-postanın kayıtlı olup olmadığı anlaşılmasın.
             users.PasswordHasher.HashPassword(new AppUser { FullName = "" }, request.Password);

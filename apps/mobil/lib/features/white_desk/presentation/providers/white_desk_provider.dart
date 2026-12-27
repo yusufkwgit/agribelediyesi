@@ -1,15 +1,35 @@
 import 'package:agri_ortak/agri_ortak.dart';
 
 import '../../../../shared/providers/loadable_provider.dart';
+import '../../../account/data/account_session.dart';
 import '../../data/repositories/white_desk_repository.dart';
 
 /// Beyaz Masa ekranlarının ortak durumu: izlenen talepler, sorgu ve gönderim.
 class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
-  WhiteDeskProvider({required WhiteDeskRepository whiteDeskRepository})
-      : _whiteDeskRepository = whiteDeskRepository;
+  WhiteDeskProvider({
+    required WhiteDeskRepository whiteDeskRepository,
+    required AccountSession account,
+  })  : _whiteDeskRepository = whiteDeskRepository,
+        _account = account,
+        _email = account.user?.email {
+    account.addListener(_onAccountChanged);
+  }
 
   final WhiteDeskRepository _whiteDeskRepository;
+  final AccountSession _account;
   final Map<String, CitizenRequest> _byCode = {};
+  String? _email;
+
+  /// Hesap değişince artar; önceki hesaptan geç gelen yanıtlar atılır.
+  int _generation = 0;
+
+  void _onAccountChanged() {
+    if (_account.user?.email == _email) return;
+    _email = _account.user?.email;
+    _generation++;
+    _byCode.clear();
+    load();
+  }
 
   /// En yeni talep önce gelir.
   List<CitizenRequest> get requests => _byCode.values.toList()
@@ -20,6 +40,15 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
   /// Talebin güncel hâlini sorgular; başarısızlıkta [ApiException] atar.
   Future<CitizenRequest> track(String code) async =>
       _keep(await _whiteDeskRepository.track(code));
+
+  /// Listedeki talebi tazeler; başarısızlıkta [ApiException] atar. Hesaptan
+  /// çıkılınca listeden kalkan talep geri eklenmez.
+  Future<void> refresh(String code) async {
+    if (!_byCode.containsKey(code)) return;
+    final CitizenRequest request =
+        await _whiteDeskRepository.track(code, remember: false);
+    if (_byCode.containsKey(code)) _keep(request);
+  }
 
   /// Talebi gönderir; başarısızlıkta [ApiException] atar.
   Future<CitizenRequest> submit(NewRequest request) async =>
@@ -36,11 +65,19 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
 
   @override
   Future<List<CitizenRequest>> fetch() async {
+    final int generation = _generation;
     final List<CitizenRequest> items =
         await _whiteDeskRepository.fetchRequests();
+    if (generation != _generation) return items;
     _byCode
       ..clear()
       ..addAll({for (final item in items) item.trackingCode: item});
     return items;
+  }
+
+  @override
+  void dispose() {
+    _account.removeListener(_onAccountChanged);
+    super.dispose();
   }
 }

@@ -2,6 +2,8 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
 import 'app/app.dart';
+import 'features/account/data/account_session.dart';
+import 'features/account/data/citizen_token_store.dart';
 import 'features/announcements/data/repositories/announcement_repository.dart';
 import 'features/application_guides/data/repositories/application_guide_repository.dart';
 import 'features/events/data/repositories/event_repository.dart';
@@ -14,8 +16,11 @@ import 'features/white_desk/data/repositories/white_desk_repository.dart';
 
 void main() {
   final ApiClient api = ApiClient(baseUrl: ApiConfig.baseUrl);
+  final AccountSession account =
+      AccountSession(api: api, tokenStore: const SecureTokenStore());
   runApp(
     AgriBelediyesiApp(
+      accountSession: account,
       announcementRepository: ApiAnnouncementRepository(api),
       applicationGuideRepository: ApiApplicationGuideRepository(api),
       busRouteRepository: ApiBusRouteRepository(api),
@@ -24,7 +29,7 @@ void main() {
       obituaryRepository: ApiObituaryRepository(api),
       pharmacyRepository: ApiPharmacyRepository(api),
       tenderRepository: ApiTenderRepository(api),
-      whiteDeskRepository: ApiWhiteDeskRepository(api),
+      whiteDeskRepository: ApiWhiteDeskRepository(api, account: account),
     ),
   );
 }

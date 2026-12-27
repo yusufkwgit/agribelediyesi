@@ -26,7 +26,11 @@ public record CreateRequestRequest(
 /// <summary>Takip koduyla dönen bilgi; ad, telefon, konum tarifi ve fotoğraf bilerek yoktur.</summary>
 public record TrackedRequest(
     string TrackingCode, RequestCategory Category, string Description, string Neighborhood,
-    RequestStatus Status, string? Reply, DateTime CreatedAt, DateTime UpdatedAt);
+    RequestStatus Status, string? Reply, DateTime CreatedAt, DateTime UpdatedAt)
+{
+    public static TrackedRequest From(CitizenRequest r) => new(
+        r.TrackingCode, r.Category, r.Description, r.Neighborhood, r.Status, r.Reply, r.CreatedAt, r.UpdatedAt);
+}
 
 /// <summary>Panel listesindeki satır; iletişim bilgisi yalnızca detayda verilir.</summary>
 public record AdminRequestSummary(

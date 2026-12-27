@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../account/data/account_session.dart';
 import '../../../contacts/data/contacts_content.dart';
 import '../../../contacts/data/models/contact_entry.dart';
 import '../../../contacts/presentation/widgets/hotline_card.dart';
@@ -79,6 +80,15 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
             const SizedBox(height: AppSpacing.xl),
             const SectionHeader(title: 'Taleplerim'),
             const SizedBox(height: AppSpacing.md),
+            if (context.watch<AccountSession>().status ==
+                AccountStatus.signedOut) ...[
+              Text(
+                'Talepleriniz bu cihazda izlenir. Giriş yaparsanız yeni '
+                'talepleriniz hesabınızda saklanır.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (provider.errorMessage != null || requests.isEmpty)
               ListStatus(
                 isLoading: provider.isLoading,
