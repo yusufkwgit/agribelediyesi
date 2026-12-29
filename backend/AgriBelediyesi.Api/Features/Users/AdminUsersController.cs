@@ -1,4 +1,5 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -15,7 +16,7 @@ namespace AgriBelediyesi.Api.Features.Users;
 [ApiController]
 [Authorize(AppPolicies.ManageUsers)]
 [Route("api/admin/users")]
-public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) : ControllerBase
+public class AdminUsersController(AppDbContext db, UserManager<AppUser> users, AuditLogger audit) : ControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminUser>> List(CancellationToken ct)
@@ -56,6 +57,8 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
         var result = await users.CreateAsync(user, password);
         if (result.Succeeded) result = await users.AddToRolesAsync(user, request.Roles.Distinct());
         if (!result.Succeeded) return Invalid(result);
+        audit.Add(AuditAction.Created, AuditModule.Users, user.Id, user.FullName, $"Yetki: {LabelOf(request.Roles)}");
+        await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
         return CreatedAtAction(nameof(Get), new { id = user.Id },
@@ -77,6 +80,12 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var changes = new List<string>();
+        if (user.FullName != request.FullName.Trim()) changes.Add($"Eski ad: {user.FullName}");
+        if (user.Email != request.Email.Trim()) changes.Add("E-posta değişti");
+        if (rolesChanged) changes.Add($"Yetki: {LabelOf(oldRoles)} → {LabelOf(request.Roles)}");
+        if (user.IsActive != request.IsActive) changes.Add(request.IsActive ? "Aktif edildi" : "Pasife alındı");
+
         await using var transaction = await db.Database.BeginTransactionAsync();
         user.FullName = request.FullName.Trim();
         user.Email = user.UserName = request.Email.Trim();
@@ -90,6 +99,9 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
 
         if (result.Succeeded && accessChanged) result = await users.UpdateSecurityStampAsync(user);
         if (!result.Succeeded) return Invalid(result);
+        audit.Add(AuditAction.Updated, AuditModule.Users, user.Id, user.FullName,
+            changes.Count == 0 ? null : string.Join("; ", changes));
+        await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return ToResponse(user, request.Roles.Distinct());
     }
@@ -111,6 +123,7 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
         user.MustChangePassword = true;
         user.LockoutEnd = null;
         user.AccessFailedCount = 0;
+        audit.Add(AuditAction.PasswordReset, AuditModule.Users, user.Id, user.FullName);
         var result = await users.UpdateSecurityStampAsync(user);
         return result.Succeeded
             ? new UserWithPassword(ToResponse(user, await users.GetRolesAsync(user)), password)
@@ -119,6 +132,15 @@ public class AdminUsersController(AppDbContext db, UserManager<AppUser> users) :
 
     private async Task<AppUser?> FindAsync(string id) =>
         await users.FindByIdAsync(id) is { IsCitizen: false } user ? user : null;
+
+    private static string LabelOf(IEnumerable<string> roles) => string.Join(", ", roles.Distinct().Order().Select(
+        role => role switch
+        {
+            AppRoles.Admin => "Yönetici",
+            AppRoles.Press => "Basın",
+            AppRoles.WhiteDesk => "Beyaz Masa",
+            _ => role,
+        }));
 
     private bool IsSelf(string id) => User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value == id;
 

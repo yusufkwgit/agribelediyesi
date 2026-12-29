@@ -60,7 +60,8 @@ class _FakeApi extends ApiClient {
   }) async {
     if (isOffline) throw const ApiException('Sunucuya ulaşılamadı.');
     calls.add('$method $path');
-    final Map<String, dynamic> data = body as Map<String, dynamic>? ?? const {};
+    final Map<String, dynamic> data =
+        body is Map<String, dynamic> ? body : const {};
     if (accessToken != null && accessToken != 'a$_version') {
       throw const ApiException('Oturum bitti.', statusCode: 401);
     }
@@ -123,7 +124,8 @@ const NewRequest _newRequest = (
   description: 'Çöp konteyneri dolu.',
   fullName: '',
   phone: '05000000001',
-  photo: null,
+  photos: [],
+  video: null,
 );
 
 Future<AccountSession> _openProfile(
@@ -290,6 +292,34 @@ void main() {
     expect(find.text('BM-HESAP-22222'), findsNothing);
     final SharedPreferences preferences = await SharedPreferences.getInstance();
     expect(preferences.getKeys(), isEmpty);
+  });
+
+  testWidgets('girişliyken yalnızca hesaptaki talepler listelenir', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'white_desk_tracking_codes': ['BM-CIHAZ-22222', 'BM-CIHAZ-33333'],
+    });
+    await _openProfile(tester, _FakeApi(), token: 'r0');
+    await tapText(tester, 'Beyaz Masa');
+    expect(find.byType(RequestTile), findsOneWidget);
+
+    // Kodla sorgulanan talep açılır ama hesabın listesine eklenmez.
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('tracking-code')),
+      'BM-CIHAZ-22222',
+    );
+    await tapText(tester, 'Sorgula');
+    expect(find.text('BM-CIHAZ-22222'), findsOneWidget);
+    await tester.tap(find.byTooltip('Geri').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byType(RequestTile), findsOneWidget);
+
+    // Çıkınca cihazda izlenenler geri gelir.
+    await tapText(tester, 'Profil');
+    await tapText(tester, 'Çıkış Yap');
+    await tapText(tester, 'Beyaz Masa');
+    expect(find.byType(RequestTile), findsNWidgets(2));
   });
 
   testWidgets('bağlantı yokken oturum korunur ve yeniden denenir', (

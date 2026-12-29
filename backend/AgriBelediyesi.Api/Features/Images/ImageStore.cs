@@ -15,6 +15,7 @@ public partial class ImageStore
     private const int MaxSide = 1600;
     private const long MaxPixels = 50_000_000;
     private const int JpegQuality = 85;
+    private const long ReservedDiskBytes = 2L * 1024 * 1024 * 1024;
 
     public ImageStore(IConfiguration config, IHostEnvironment environment)
     {
@@ -28,7 +29,7 @@ public partial class ImageStore
     public string Folder { get; }
 
     /// <summary>
-    /// Vatandaşların gönderdiği fotoğraflar. <see cref="Folder"/> içindeki her dosya herkese
+    /// Vatandaşların gönderdiği fotoğraf ve videolar. <see cref="Folder"/> içindeki her dosya herkese
     /// açık olduğundan onun yanındadır, içinde değil.
     /// </summary>
     public string PrivateFolder { get; }
@@ -42,6 +43,55 @@ public partial class ImageStore
 
     /// <summary>Dosya adını, içerik desteklenen bir görsel değilse <c>null</c> döndürür.</summary>
     public Task<string?> SavePrivateAsync(byte[] upload) => WriteAsync(PrivateFolder, upload);
+
+    /// <summary>
+    /// Videoyu olduğu gibi yazar ve dosya adını döndürür; içerik desteklenen bir video değilse
+    /// <c>null</c>. Görselden farklı olarak yeniden kodlanmaz, çekim konumu dosyada kalabilir.
+    /// </summary>
+    public async Task<string?> SavePrivateVideoAsync(Stream upload, CancellationToken ct)
+    {
+        var header = new byte[12];
+        var read = await upload.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct);
+        if (read < header.Length || VideoExtensionOf(header) is not { } extension) return null;
+
+        var name = $"{Guid.NewGuid():N}{extension}";
+        var path = Path.Combine(PrivateFolder, name);
+        try
+        {
+            await using var file = File.Create(path);
+            await file.WriteAsync(header, ct);
+            await upload.CopyToAsync(file, ct);
+        }
+        catch
+        {
+            File.Delete(path);
+            throw;
+        }
+
+        return name;
+    }
+
+    /// <summary>Girişsiz gönderilen videolar diski doldurup siteyi durduramasın.</summary>
+    public bool HasRoomFor(long bytes) =>
+        new DriveInfo(PrivateFolder).AvailableFreeSpace - bytes > ReservedDiskBytes;
+
+    public static string VideoContentTypeOf(string name) => Path.GetExtension(name) switch
+    {
+        ".webm" => "video/webm",
+        ".mov" => "video/quicktime",
+        _ => "video/mp4",
+    };
+
+    private static string? VideoExtensionOf(ReadOnlySpan<byte> header)
+    {
+        if (header.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3])) return ".webm";
+        if (!header[4..8].SequenceEqual("ftyp"u8)) return null;
+        var brand = header[8..12];
+        // HEIC ve AVIF fotoğraflar da aynı kapsayıcıyı kullanır.
+        if (brand.StartsWith("hei"u8) || brand.StartsWith("hev"u8) || brand.StartsWith("mif"u8) ||
+            brand.StartsWith("msf"u8) || brand.StartsWith("avi"u8)) return null;
+        return brand.SequenceEqual("qt  "u8) ? ".mov" : ".mp4";
+    }
 
     /// <summary>Dosya yoksa <c>null</c> döndürür.</summary>
     public Stream? OpenPrivate(string name)

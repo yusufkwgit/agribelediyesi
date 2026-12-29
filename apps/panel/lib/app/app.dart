@@ -1,4 +1,3 @@
-import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../features/application_guides/application_guide_form_page.dart';
 import '../features/application_guides/application_guide_list_page.dart';
 import '../features/application_guides/application_guide_repository.dart';
+import '../features/audit_logs/audit_log_page.dart';
+import '../features/audit_logs/audit_log_repository.dart';
 import '../features/auth/auth_session.dart';
 import '../features/auth/change_password_page.dart';
 import '../features/auth/login_page.dart';
@@ -19,10 +20,16 @@ import '../features/content/content_list_page.dart';
 import '../features/content/content_repository.dart';
 import '../features/content/content_type.dart';
 import '../features/content/image_field.dart';
+import '../features/dashboard/dashboard_page.dart';
+import '../features/dashboard/dashboard_repository.dart';
+import '../features/notifications/notification_form_page.dart';
+import '../features/notifications/notification_list_page.dart';
+import '../features/notifications/notification_repository.dart';
 import '../features/obituaries/obituary_form_page.dart';
 import '../features/obituaries/obituary_list_page.dart';
 import '../features/obituaries/obituary_repository.dart';
 import '../features/pharmacies/duty_form_page.dart';
+import '../features/pharmacies/duty_import_page.dart';
 import '../features/pharmacies/duty_list_page.dart';
 import '../features/pharmacies/pharmacy_form_page.dart';
 import '../features/pharmacies/pharmacy_list_page.dart';
@@ -34,18 +41,24 @@ import '../features/users/user_form_page.dart';
 import '../features/users/user_list_page.dart';
 import '../features/users/user_repository.dart';
 import 'panel_scaffold.dart';
+import 'panel_theme.dart';
 import 'routes.dart';
+import 'theme_mode_controller.dart';
 
 /// Panelin kök widget'ı. Oturum durumu hangi ekranın açılacağını belirler.
 class PanelApp extends StatefulWidget {
   const PanelApp({
     super.key,
     required this.session,
+    required this.themeMode,
     this.pickImage = pickImageFromDevice,
+    this.pickSheet = pickSheetFromDevice,
   });
 
   final AuthSession session;
+  final ThemeModeController themeMode;
   final ImagePick pickImage;
+  final SheetPick pickSheet;
 
   @override
   State<PanelApp> createState() => _PanelAppState();
@@ -54,7 +67,14 @@ class PanelApp extends StatefulWidget {
 class _PanelAppState extends State<PanelApp> {
   late final GoRouter _router = GoRouter(
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const _Home()),
+      // Yetkisiz oturumu [_AuthGate] buraya gelmeden durdurur.
+      GoRoute(
+        path: PanelRoutes.home,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const DashboardPage(),
+        ),
+      ),
       for (final ContentType type in ContentType.values)
         GoRoute(
           path: type.route,
@@ -62,7 +82,12 @@ class _PanelAppState extends State<PanelApp> {
             key: state.pageKey,
             child: _Restricted(
                 canAccess: _canManageContent,
-                child: ContentListPage(type: type)),
+                child: ContentListPage(
+                  type: type,
+                  onlyDrafts:
+                      state.uri.queryParameters[PanelRoutes.filterParam] ==
+                          PanelRoutes.draftFilter,
+                )),
           ),
           routes: [
             GoRoute(
@@ -122,6 +147,11 @@ class _PanelAppState extends State<PanelApp> {
                   key: ValueKey(state.pathParameters['date']),
                   date: DateTime.tryParse(state.pathParameters['date']!),
                 )),
+          ),
+          GoRoute(
+            path: 'yukle',
+            builder: (_, __) => const _Restricted(
+                canAccess: _canManageContent, child: DutyImportPage()),
           ),
           GoRoute(
             path: 'eczaneler',
@@ -198,11 +228,30 @@ class _PanelAppState extends State<PanelApp> {
         ],
       ),
       GoRoute(
-        path: PanelRoutes.requests,
+        path: PanelRoutes.notifications,
         pageBuilder: (_, state) => NoTransitionPage(
           key: state.pageKey,
           child: const _Restricted(
-              canAccess: _canManageRequests, child: RequestListPage()),
+              canAccess: _canManageContent, child: NotificationListPage()),
+        ),
+        routes: [
+          GoRoute(
+            path: 'yeni',
+            builder: (_, __) => const _Restricted(
+                canAccess: _canManageContent, child: NotificationFormPage()),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: PanelRoutes.requests,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: _Restricted(
+              canAccess: _canManageRequests,
+              child: RequestListPage(
+                initialFilter:
+                    state.uri.queryParameters[PanelRoutes.filterParam],
+              )),
         ),
         routes: [
           GoRoute(
@@ -242,6 +291,14 @@ class _PanelAppState extends State<PanelApp> {
           ),
         ],
       ),
+      GoRoute(
+        path: PanelRoutes.auditLogs,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const _Restricted(
+              canAccess: _canViewAuditLogs, child: AuditLogListPage()),
+        ),
+      ),
     ],
     errorBuilder: (context, _) => PanelScaffold(
       title: 'Sayfa bulunamadı',
@@ -256,6 +313,8 @@ class _PanelAppState extends State<PanelApp> {
   @override
   void initState() {
     super.initState();
+    // Ana sayfadan açılan formların adresi de tarayıcı geçmişine yazılır.
+    GoRouter.optionURLReflectsImperativeAPIs = true;
     widget.session.restore();
   }
 
@@ -270,7 +329,11 @@ class _PanelAppState extends State<PanelApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthSession>.value(value: widget.session),
+        ChangeNotifierProvider<ThemeModeController>.value(
+          value: widget.themeMode,
+        ),
         Provider<ImagePick>.value(value: widget.pickImage),
+        Provider<SheetPick>.value(value: widget.pickSheet),
         ChangeNotifierProvider<ContentRepository>(
           create: (_) => ContentRepository(widget.session),
         ),
@@ -286,23 +349,35 @@ class _PanelAppState extends State<PanelApp> {
         ChangeNotifierProvider<ApplicationGuideRepository>(
           create: (_) => ApplicationGuideRepository(widget.session),
         ),
+        ChangeNotifierProvider<NotificationRepository>(
+          create: (_) => NotificationRepository(widget.session),
+        ),
         ChangeNotifierProvider<RequestRepository>(
           create: (_) => RequestRepository(widget.session),
         ),
         ChangeNotifierProvider<UserRepository>(
           create: (_) => UserRepository(widget.session),
         ),
+        Provider<DashboardRepository>(
+          create: (_) => DashboardRepository(widget.session),
+        ),
+        Provider<AuditLogRepository>(
+          create: (_) => AuditLogRepository(widget.session),
+        ),
       ],
-      child: MaterialApp.router(
-        title: 'Ağrı Belediyesi Yönetim Paneli',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        locale: const Locale('tr'),
-        supportedLocales: const [Locale('tr')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        routerConfig: _router,
-        builder: (_, child) => _AuthGate(child: child!),
+      child: Consumer<ThemeModeController>(
+        builder: (_, themeMode, __) => MaterialApp.router(
+          title: 'Ağrı Belediyesi Yönetim Paneli',
+          debugShowCheckedModeBanner: false,
+          theme: PanelTheme.light,
+          darkTheme: PanelTheme.dark,
+          themeMode: themeMode.mode,
+          locale: const Locale('tr'),
+          supportedLocales: const [Locale('tr')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          routerConfig: _router,
+          builder: (_, child) => _AuthGate(child: child!),
+        ),
       ),
     );
   }
@@ -361,30 +436,7 @@ class _AuthGate extends StatelessWidget {
 bool _canManageContent(PanelUser user) => user.canManageContent;
 bool _canManageRequests(PanelUser user) => user.canManageRequests;
 bool _canManageUsers(PanelUser user) => user.canManageUsers;
-
-/// Kullanıcının görebildiği ilk bölümü açar. [_AuthGate] bu sayfayı yalnızca
-/// bölümü olan bir oturumla oluşturur.
-class _Home extends StatefulWidget {
-  const _Home();
-
-  @override
-  State<_Home> createState() => _HomeState();
-}
-
-class _HomeState extends State<_Home> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final PanelUser? user = context.read<AuthSession>().user;
-      if (user != null) context.go(sectionsFor(user).first.route);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold();
-}
+bool _canViewAuditLogs(PanelUser user) => user.canViewAuditLogs;
 
 /// Adresi elle yazan yetkisiz kullanıcıya sayfayı göstermez.
 class _Restricted extends StatelessWidget {

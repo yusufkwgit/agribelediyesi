@@ -49,6 +49,16 @@ void main() {
       expect(selectedTab(tester), 0);
     });
 
+    testWidgets('Profil, QR ekranını prototip olarak açar', (tester) async {
+      await pumpApp(tester);
+      await tapText(tester, 'Profil');
+      expect(find.text('Prototip, örnek veriyle çalışır'), findsOneWidget);
+      await tapText(tester, 'QR ve Ulaşım Kartım');
+
+      expect(selectedTab(tester), 2);
+      expect(find.byType(QrPreview), findsOneWidget);
+    });
+
     testWidgets('QR ekranından otobüs hatlarına geçilip geri dönülür', (
       tester,
     ) async {

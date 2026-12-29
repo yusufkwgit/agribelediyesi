@@ -171,7 +171,6 @@ class _BusRouteFormPageState extends State<BusRouteFormPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(PanelRoutes.busRoutes),
       child: PanelScaffold(
         title: _isNew ? 'Yeni hat' : 'Hat düzenle',
         body: _isLoading

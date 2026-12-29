@@ -1,4 +1,5 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,8 @@ namespace AgriBelediyesi.Api.Features.Auth;
 public class AuthController(
     UserManager<AppUser> users,
     SignInManager<AppUser> signIn,
-    TokenService tokens) : ControllerBase
+    TokenService tokens,
+    AuditLogger audit) : ControllerBase
 {
     public const string LoginRateLimit = "login";
     private const string RefreshCookie = "agri_refresh";
@@ -31,8 +33,16 @@ public class AuthController(
         }
 
         var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
-        if (!result.Succeeded || !user.IsActive) return InvalidLogin();
+        if (!result.Succeeded || !user.IsActive)
+        {
+            audit.AddSignIn(user, AuditAction.SignInFailed,
+                result.IsLockedOut ? "Hesap kilitli" : result.Succeeded ? "Hesap pasif" : "Şifre hatalı");
+            await audit.SaveAsync();
+            return InvalidLogin();
+        }
 
+        // Yeni oturumla birlikte kaydedilir.
+        audit.AddSignIn(user, AuditAction.SignedIn);
         return Respond(await tokens.StartSessionAsync(user), request.UseCookie);
     }
 
@@ -98,6 +108,8 @@ public class AuthController(
             return ValidationProblem(ModelState);
         }
 
+        // Yeni oturumla birlikte kaydedilir.
+        audit.Add(AuditAction.PasswordChanged, AuditModule.Sessions);
         return Respond(await tokens.StartSessionAsync(user), request.UseCookie);
     }
 

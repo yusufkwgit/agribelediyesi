@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Kaydedilmemiş değişiklik varken sayfadan çıkmadan önce onay ister.
+/// Kaydedilmemiş değişiklik varken önceki sayfaya dönmeden önce onay ister.
 class UnsavedChangesGuard extends StatelessWidget {
   const UnsavedChangesGuard({
     super.key,
     required this.isDirty,
     required this.isSaving,
-    required this.onLeave,
     required this.child,
   });
 
   final bool isDirty;
   final bool isSaving;
-  final VoidCallback onLeave;
   final Widget child;
 
   Future<void> _confirm(BuildContext context) async {
@@ -33,7 +31,7 @@ class UnsavedChangesGuard extends StatelessWidget {
         ],
       ),
     );
-    if (leave == true && context.mounted) onLeave();
+    if (leave == true && context.mounted) Navigator.pop(context);
   }
 
   @override

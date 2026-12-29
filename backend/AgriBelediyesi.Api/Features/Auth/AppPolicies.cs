@@ -18,6 +18,7 @@ public static class AppPolicies
 
     public const string ManageContent = "ManageContent";
     public const string ManageUsers = "ManageUsers";
+    public const string ViewAuditLogs = "ViewAuditLogs";
 
     /// <summary>Vatandaş talepleri; kişisel veri içerdiğinden basına kapalıdır.</summary>
     public const string ManageRequests = "ManageRequests";
@@ -29,6 +30,7 @@ public static class AppPolicies
             .AddPolicy(Citizen, policy => policy.RequireClaim(AppClaims.Citizen))
             .AddPolicy(ManageContent, policy => Ready(policy).RequireRole(AppRoles.Admin, AppRoles.Press))
             .AddPolicy(ManageUsers, policy => Ready(policy).RequireRole(AppRoles.Admin))
+            .AddPolicy(ViewAuditLogs, policy => Ready(policy).RequireRole(AppRoles.Admin))
             .AddPolicy(ManageRequests, policy => Ready(policy).RequireRole(AppRoles.Admin, AppRoles.WhiteDesk))
             .SetDefaultPolicy(Ready(new AuthorizationPolicyBuilder()).Build())
             // Açıkça [AllowAnonymous] denmeyen her uç giriş ister.

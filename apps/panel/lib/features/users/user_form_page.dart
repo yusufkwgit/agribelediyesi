@@ -164,7 +164,6 @@ class _UserFormPageState extends State<UserFormPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(PanelRoutes.users),
       child: PanelScaffold(
         title: _isNew ? 'Yeni kullanıcı' : 'Kullanıcı düzenle',
         body: _isLoading

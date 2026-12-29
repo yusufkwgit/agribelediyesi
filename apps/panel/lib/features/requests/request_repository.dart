@@ -12,6 +12,7 @@ typedef RequestSummary = ({
   String neighborhood,
   RequestStatus status,
   bool hasPhoto,
+  bool hasVideo,
   DateTime createdAt,
 });
 
@@ -25,7 +26,8 @@ class AdminRequest {
     required this.locationNote,
     required this.fullName,
     required this.phone,
-    required this.hasPhoto,
+    required this.photoIds,
+    required this.videoUrl,
   });
 
   factory AdminRequest.fromJson(Map<String, dynamic> json) => AdminRequest(
@@ -34,7 +36,8 @@ class AdminRequest {
         locationNote: json['locationNote'] as String?,
         fullName: json['fullName'] as String?,
         phone: json['phone'] as String,
-        hasPhoto: json['hasPhoto'] as bool,
+        photoIds: (json['photos'] as List<dynamic>).cast<String>(),
+        videoUrl: json['videoUrl'] as String?,
       );
 
   final String id;
@@ -42,7 +45,10 @@ class AdminRequest {
   final String? locationNote;
   final String? fullName;
   final String phone;
-  final bool hasPhoto;
+  final List<String> photoIds;
+
+  /// Oturum istemeyen, bir saat geçerli bağlantı; video yoksa `null`.
+  final String? videoUrl;
 }
 
 /// Beyaz Masa talepleri. Bir talep güncellenince dinleyicilere haber verir.
@@ -56,6 +62,7 @@ class RequestRepository extends ChangeNotifier {
   /// Baştan [skip] kaydı atlayıp bir sayfa döndürür; en yeni talep öncedir.
   Future<RequestPage> fetchPage({
     RequestStatus? status,
+    bool isOverdue = false,
     String search = '',
     int skip = 0,
   }) async {
@@ -64,6 +71,7 @@ class RequestRepository extends ChangeNotifier {
       _path,
       query: {
         if (status != null) 'status': status.name,
+        if (isOverdue) 'overdue': 'true',
         if (search.isNotEmpty) 'search': search,
         'skip': '$skip',
       },
@@ -82,8 +90,8 @@ class RequestRepository extends ChangeNotifier {
     return AdminRequest.fromJson(json! as Map<String, dynamic>);
   }
 
-  Future<Uint8List> fetchPhoto(String id) =>
-      _session.fetchBytes('$_path/$id/photo');
+  Future<Uint8List> fetchPhoto(String id, String photoId) =>
+      _session.fetchBytes('$_path/$id/photos/$photoId');
 
   Future<void> update(
     String id, {
@@ -106,6 +114,7 @@ class RequestRepository extends ChangeNotifier {
         neighborhood: json['neighborhood'] as String,
         status: RequestStatus.values.byName(json['status'] as String),
         hasPhoto: json['hasPhoto'] as bool,
+        hasVideo: json['hasVideo'] as bool,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
       );
 }

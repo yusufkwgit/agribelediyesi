@@ -126,6 +126,42 @@ void main() {
     );
   });
 
+  test('form alanları ve dosyalar her denemede baştan gönderilir', () async {
+    final List<http.Request> sent = [];
+    final ApiClient client = ApiClient(
+      baseUrl: Uri.parse('http://api.test'),
+      httpClient: MockClient((request) async {
+        sent.add(request);
+        return http.Response('', 204);
+      }),
+    );
+    final FormBody body = FormBody(
+      fields: const {'ad': 'Ağrı'},
+      files: [
+        (
+          field: 'video',
+          name: 'video',
+          length: 3,
+          openRead: () => Stream.value(utf8.encode('abc')),
+        ),
+      ],
+    );
+    await client.send('POST', '/', body: body, accessToken: 't');
+    await client.send('POST', '/', body: body);
+    expect(sent.first.headers['Authorization'], 'Bearer t');
+    for (final http.Request request in sent) {
+      expect(
+        request.headers['content-type'],
+        startsWith('multipart/form-data; boundary='),
+      );
+      final String text = utf8.decode(request.bodyBytes);
+      expect(text, contains('name="ad"'));
+      expect(text, contains('Ağrı'));
+      expect(text, contains('name="video"; filename="video"'));
+      expect(text, contains('abc'));
+    }
+  });
+
   test('sunucuya ulaşılamazsa durum kodu olmaz', () async {
     final ApiClient client = ApiClient(
       baseUrl: Uri.parse('http://api.test'),

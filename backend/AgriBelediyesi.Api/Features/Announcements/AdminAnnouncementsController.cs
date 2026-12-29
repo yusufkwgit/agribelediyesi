@@ -1,5 +1,7 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
+using AgriBelediyesi.Api.Features.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +12,9 @@ namespace AgriBelediyesi.Api.Features.Announcements;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/announcements")]
-public class AdminAnnouncementsController(AppDbContext db, TimeProvider clock) : ControllerBase
+public class AdminAnnouncementsController(
+    AppDbContext db, AuditLogger audit, NotificationService notifications, TimeProvider clock)
+    : ControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminAnnouncementListItem>> List(CancellationToken ct) =>
@@ -38,6 +42,8 @@ public class AdminAnnouncementsController(AppDbContext db, TimeProvider clock) :
         };
         Apply(item, request);
         db.Announcements.Add(item);
+        audit.AddCreated(AuditModule.Announcements, item.Id, item.Title, item.IsPublished);
+        notifications.AddIfFirstPublished(item, null);
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = item.Id }, ToDetail(item));
     }
@@ -47,14 +53,24 @@ public class AdminAnnouncementsController(AppDbContext db, TimeProvider clock) :
     {
         var item = await db.Announcements.FindAsync(id);
         if (item is null) return NotFound();
+        var (wasPublished, firstPublishedAt) = (item.IsPublished, item.PublishedAt);
         Apply(item, request);
+        audit.AddUpdated(AuditModule.Announcements, item.Id, item.Title, wasPublished, item.IsPublished);
+        notifications.AddIfFirstPublished(item, firstPublishedAt);
         await db.SaveChangesAsync();
         return ToDetail(item);
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id) =>
-        await db.Announcements.Where(a => a.Id == id).ExecuteDeleteAsync() == 0 ? NotFound() : NoContent();
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        var item = await db.Announcements.FindAsync(id);
+        if (item is null) return NotFound();
+        db.Announcements.Remove(item);
+        audit.Add(AuditAction.Deleted, AuditModule.Announcements, item.Id, item.Title);
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
 
     private void Apply(Announcement item, SaveAnnouncementRequest request)
     {

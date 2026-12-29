@@ -26,6 +26,8 @@ import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/mayor/presentation/pages/mayor_page.dart';
 import '../../features/news/presentation/pages/news_detail_page.dart';
 import '../../features/news/presentation/pages/news_page.dart';
+import '../../features/notifications/presentation/pages/notification_preferences_page.dart';
+import '../../features/notifications/presentation/pages/notifications_page.dart';
 import '../../features/obituaries/presentation/pages/obituaries_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/pharmacies/presentation/pages/pharmacies_page.dart';
@@ -44,8 +46,8 @@ import 'app_routes.dart';
 /// go_router yapılandırması.
 ///
 /// Alt menü sekmeleri ve tüm modüller [StatefulShellRoute] içindedir. `push`
-/// ile açılan modül, o an açık olan sekmenin üzerinde gösterilir. Bildirim,
-/// ve hizmet sayfaları kök navigator üzerinde (alt menüsüz) açılır.
+/// ile açılan modül, o an açık olan sekmenin üzerinde gösterilir. Hizmet
+/// sayfaları kök navigator üzerinde (alt menüsüz) açılır.
 abstract final class AppRouter {
   static GoRouter create({String initialLocation = AppRoutes.home}) {
     return GoRouter(
@@ -60,6 +62,10 @@ abstract final class AppRouter {
                 GoRoute(
                   path: AppRoutes.home,
                   builder: (context, state) => const HomePage(),
+                ),
+                GoRoute(
+                  path: AppRoutes.notifications,
+                  builder: (context, state) => const NotificationsPage(),
                 ),
                 // Alt menü görünür kalır; sonuçtan geri dönünce arama korunur.
                 GoRoute(
@@ -243,16 +249,14 @@ abstract final class AppRouter {
                   path: AppRoutes.privacyNotice,
                   builder: (context, state) => const PrivacyNoticePage(),
                 ),
+                GoRoute(
+                  path: AppRoutes.notificationPreferences,
+                  builder: (context, state) =>
+                      const NotificationPreferencesPage(),
+                ),
               ],
             ),
           ],
-        ),
-        GoRoute(
-          path: AppRoutes.notifications,
-          builder: (context, state) => const PlaceholderPage(
-            title: 'Bildirimler',
-            icon: Icons.notifications_outlined,
-          ),
         ),
         GoRoute(
           path: '${AppRoutes.services}/:slug',

@@ -21,7 +21,8 @@ class PrivacyNoticePage extends StatelessWidget {
       'İşlenen veriler',
       'Hesap için adınız, soyadınız ve e-posta adresiniz. Şifreniz okunamayacak '
           'biçimde saklanır. Beyaz Masa talebi gönderirseniz telefonunuz, '
-          'talebinizin içeriği ve eklediğiniz fotoğraf.',
+          'talebinizin içeriği, eklediğiniz fotoğraf ve video. Video, '
+          'çekildiği yerin konumunu içerebilir.',
     ),
     (
       'Amaç',

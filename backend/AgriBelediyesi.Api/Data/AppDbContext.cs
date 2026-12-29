@@ -20,6 +20,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CitizenRequest> Requests => Set<CitizenRequest>();
     public DbSet<BusRoute> BusRoutes => Set<BusRoute>();
     public DbSet<ApplicationGuide> ApplicationGuides => Set<ApplicationGuide>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration) =>
         configuration.Properties<DateTime>().HaveConversion<UtcConverter>();
@@ -115,12 +119,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             request.Property(r => r.LocationNote).HasMaxLength(300);
             request.Property(r => r.FullName).HasMaxLength(150);
             request.Property(r => r.Phone).HasMaxLength(20);
-            request.Property(r => r.PhotoFile).HasMaxLength(50);
             request.Property(r => r.Status).HasConversion<string>().HasMaxLength(30);
             request.Property(r => r.Reply).HasMaxLength(2000);
             request.HasIndex(r => r.TrackingCode).IsUnique();
             request.HasIndex(r => new { r.Status, r.CreatedAt });
             request.HasOne<AppUser>().WithMany().HasForeignKey(r => r.CitizenId).OnDelete(DeleteBehavior.SetNull);
+            request.HasMany(r => r.Files).WithOne().HasForeignKey(f => f.RequestId);
+        });
+
+        builder.Entity<RequestFile>(file =>
+        {
+            file.ToTable("RequestFiles");
+            file.Property(f => f.Kind).HasConversion<string>().HasMaxLength(10);
+            file.Property(f => f.FileName).HasMaxLength(50);
         });
 
         builder.Entity<BusRoute>(route =>
@@ -164,6 +175,49 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             section.ToTable("ApplicationGuideSections");
             section.Property(s => s.Title).HasMaxLength(200);
+        });
+
+        // Kullanıcıya yabancı anahtar yoktur; kayıt, kullanıcı ve içerikten bağımsız kalır.
+        builder.Entity<AuditLog>(log =>
+        {
+            log.Property(a => a.UserId).HasMaxLength(50);
+            log.Property(a => a.UserName).HasMaxLength(150);
+            log.Property(a => a.Module).HasConversion<string>().HasMaxLength(30);
+            log.Property(a => a.Action).HasConversion<string>().HasMaxLength(30);
+            log.Property(a => a.TargetId).HasMaxLength(50);
+            log.Property(a => a.TargetName).HasMaxLength(200);
+            log.Property(a => a.Detail).HasMaxLength(500);
+            log.HasIndex(a => a.CreatedAt);
+            log.HasIndex(a => new { a.UserId, a.CreatedAt });
+            log.HasIndex(a => new { a.Module, a.CreatedAt });
+        });
+
+        // Hesap silinince vatandaşın bildirimleri, okundu bilgisi ve tercihleri de silinir.
+        builder.Entity<Notification>(notification =>
+        {
+            notification.Property(n => n.Title).HasMaxLength(200);
+            notification.Property(n => n.Message).HasMaxLength(500);
+            notification.Property(n => n.Category).HasConversion<string>().HasMaxLength(30);
+            notification.Property(n => n.Target).HasConversion<string>().HasMaxLength(30);
+            notification.Property(n => n.Url).HasMaxLength(1000);
+            notification.Property(n => n.SentBy).HasMaxLength(150);
+            notification.HasIndex(n => n.CreatedAt);
+            notification.HasOne<AppUser>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<NotificationRead>(read =>
+        {
+            read.HasKey(r => new { r.UserId, r.NotificationId });
+            read.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId);
+            // SQL Server aynı tabloya iki yoldan zincirleme silmeye izin vermez.
+            read.HasOne<Notification>().WithMany().HasForeignKey(r => r.NotificationId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        builder.Entity<NotificationPreference>(preference =>
+        {
+            preference.HasKey(p => p.UserId);
+            preference.HasOne<AppUser>().WithOne().HasForeignKey<NotificationPreference>(p => p.UserId);
         });
 
         // Kimlikler sabit olmalı; aksi halde her migration rolleri değiştirir.

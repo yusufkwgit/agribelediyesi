@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:agri_panel/app/app.dart';
+import 'package:agri_panel/app/panel_theme.dart';
+import 'package:agri_panel/app/theme_mode_controller.dart';
 import 'package:agri_panel/features/auth/auth_session.dart';
 import 'package:agri_panel/features/bus_routes/departure_times.dart';
 import 'package:agri_panel/platform/platform.dart';
@@ -27,6 +29,15 @@ class _MemoryStore implements TokenStore {
   Future<void> clear() async => token = null;
 }
 
+class _MemoryThemeStore implements ThemeModeStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String value) async => this.value = value;
+}
+
 /// API'nin panelin kullandığı kısmını taklit eder.
 class _FakeServer {
   List<String> roles = ['Basin'];
@@ -43,7 +54,11 @@ class _FakeServer {
   /// Nöbet günleri; anahtar tarihtir.
   final Map<String, Map<String, dynamic>> duties = {};
 
-  /// Beyaz Masa talepleri; fotoğrafı `/photo` ucundan döner.
+  /// Excel yüklemesinin yanıtı ve gelen istekler (`save` değeriyle).
+  Map<String, dynamic> dutyImport = {};
+  final List<(String?, List<int>)> dutyImports = [];
+
+  /// Beyaz Masa talepleri; fotoğrafları `/photos/` altından döner.
   final List<Map<String, dynamic>> requests = [];
   final List<Map<String, String>> requestQueries = [];
 
@@ -53,6 +68,24 @@ class _FakeServer {
   /// Başvuru rehberleri.
   final List<Map<String, dynamic>> guides = [];
 
+  /// İşlem kayıtları, en yeni önce; sayfa başına iki kayıt döner.
+  final List<Map<String, dynamic>> auditLogs = [];
+  final List<Map<String, String>> auditQueries = [];
+
+  /// Bildirim geçmişi, en yeni önce; sayfa başına iki kayıt döner.
+  final List<Map<String, dynamic>> notifications = [];
+
+  /// Ana sayfa; yetkisiz bölümler API'deki gibi `null` olmalıdır.
+  Map<String, dynamic> dashboard = {
+    'content': {
+      'drafts': <Map<String, dynamic>>[],
+      'upcomingEvents': 0,
+      'missingDuties': <String>[],
+    },
+    'requests': null,
+    'recentLogs': null,
+  };
+
   void expireAccessToken() => _accessToken = 'expired';
 
   Future<http.Response> _handle(http.Request request) async {
@@ -61,6 +94,10 @@ class _FakeServer {
     if (path == '/api/admin/images') {
       uploads.add(request.bodyBytes);
       return _json({'imageUrl': '/uploads/${uploads.length}.jpg'});
+    }
+    if (path == '/api/admin/duty-days/import') {
+      dutyImports.add((request.url.queryParameters['save'], request.bodyBytes));
+      return _json(dutyImport);
     }
     final dynamic body = request.body.isEmpty ? null : jsonDecode(request.body);
 
@@ -97,6 +134,49 @@ class _FakeServer {
       return _json({'temporaryPassword': 'Yeni-Gec1-Sif2'});
     }
     if (path.startsWith('/api/admin/users')) return _users(request, body);
+
+    if (path == '/api/admin/dashboard') return _json(dashboard);
+
+    if (path == '/api/admin/audit-logs') {
+      final Map<String, String> query = request.url.queryParameters;
+      auditQueries.add(query);
+      final int before = int.parse(query['before'] ?? '999');
+      final List<Map<String, dynamic>> matches = [
+        for (final log in auditLogs)
+          if ((log['id'] as int) < before &&
+              (query['module'] ?? log['module']) == log['module'])
+            log,
+      ];
+      return _json({
+        'items': matches.take(2).toList(),
+        'hasMore': matches.length > 2,
+      });
+    }
+
+    if (path == '/api/admin/notifications') {
+      if (request.method == 'POST') {
+        notifications.insert(0, {
+          ...body as Map<String, dynamic>,
+          'id': notifications.length + 1,
+          'createdAt': '2026-12-20T21:30:00Z',
+          'sentBy': 'Basın Birimi',
+          'isPersonal': false,
+        });
+        return _json(notifications.first);
+      }
+      final Map<String, String> query = request.url.queryParameters;
+      final int before = int.parse(query['before'] ?? '999');
+      final List<Map<String, dynamic>> matches = [
+        for (final item in notifications)
+          if ((item['id'] as int) < before &&
+              (query['category'] ?? item['category']) == item['category'])
+            item,
+      ];
+      return _json({
+        'items': matches.take(2).toList(),
+        'hasMore': matches.length > 2,
+      });
+    }
 
     if (path.startsWith('/api/admin/requests')) return _requests(request, body);
 
@@ -212,7 +292,7 @@ class _FakeServer {
     }
     final Map<String, dynamic> item =
         requests.firstWhere((item) => item['id'] == path[3]);
-    if (path.last == 'photo') return http.Response.bytes(_photo, 200);
+    if (path.contains('photos')) return http.Response.bytes(_photo, 200);
     if (request.method == 'PUT') item.addAll(body as Map<String, dynamic>);
     return _json(item);
   }
@@ -288,7 +368,11 @@ class _FakeServer {
 
 void main() {
   late _FakeServer server;
-  setUp(() => server = _FakeServer());
+  late _MemoryThemeStore themeStore;
+  setUp(() {
+    server = _FakeServer();
+    themeStore = _MemoryThemeStore();
+  });
 
   group('Oturum', () {
     test('süresi dolan token eşzamanlı isteklerde bir kez yenilenir', () async {
@@ -340,15 +424,21 @@ void main() {
     WidgetTester tester, {
     String? token,
     Uint8List? image,
+    Uint8List? sheet,
     Size size = const Size(400, 1000),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final ThemeModeController themeMode = ThemeModeController(themeStore);
+    await themeMode.load();
     await tester.pumpWidget(
       PanelApp(
+        themeMode: themeMode,
         session: server.session(_MemoryStore(token)),
         pickImage: () async => image,
+        pickSheet: () async =>
+            sheet == null ? null : (name: 'ocak.xlsx', bytes: sheet),
       ),
     );
     await tester.pumpAndSettle();
@@ -367,6 +457,11 @@ void main() {
 
     await tester.enterText(fields.at(1), 'dogru');
     await tester.tap(find.text('Giriş yap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bekleyen iş yok'), findsOneWidget);
+    await tester.tap(find.byType(DrawerButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duyurular'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Henüz duyuru yok'), findsOneWidget);
 
@@ -541,7 +636,17 @@ void main() {
     await tester.tap(find.text('Haberler'));
     await tester.pumpAndSettle();
     expect(find.text('Yeni haber'), findsOneWidget);
-    expect(tester.getTopLeft(find.byType(TextField)).dy, lessThan(100));
+    // Sayfa adı üst çubukta değil, sayfanın sol üstündedir.
+    expect(find.text('Mobil Uygulama Yönetim Paneli'), findsOneWidget);
+    final double titleTop = tester
+        .getTopLeft(find.byWidgetPredicate((widget) =>
+            widget is Text &&
+            widget.data == 'Haberler' &&
+            widget.style?.fontSize == 24))
+        .dy;
+    expect(titleTop, greaterThan(kToolbarHeight));
+    final double listTop = tester.getTopLeft(find.byType(TextField)).dy;
+    expect(listTop, inExclusiveRange(titleTop, 140));
   });
 
   testWidgets('kaydedilmemiş değişiklikte çıkış onay ister', (tester) async {
@@ -555,7 +660,7 @@ void main() {
     expect(find.text('Değişiklikler kaydedilmedi'), findsOneWidget);
     await tester.tap(find.text('Kaydetmeden çık'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Henüz duyuru yok'), findsOneWidget);
+    expect(find.text('Bekleyen iş yok'), findsOneWidget);
   });
 
   testWidgets('yetkisiz rol bölümleri göremez, çıkış yapabilir', (
@@ -597,7 +702,7 @@ void main() {
     // Süresi dolmuş token da yenilenip tekrar denenir.
     server.expireAccessToken();
     await tap(tester, find.text('Şifreyi değiştir'));
-    expect(find.textContaining('Henüz duyuru yok'), findsOneWidget);
+    expect(find.text('Bekleyen iş yok'), findsOneWidget);
     expect(find.text('Şifreniz değiştirildi.'), findsOneWidget);
   });
 
@@ -610,7 +715,7 @@ void main() {
     await tester.enterText(fields.at(1), 'Yeni-Sifre-1');
     await tester.enterText(fields.at(2), 'Yeni-Sifre-1');
     await tap(tester, find.text('Şifreyi değiştir'));
-    expect(find.text('Duyurular'), findsOneWidget);
+    expect(find.text('Ana Sayfa'), findsOneWidget);
   });
 
   testWidgets('yönetici kullanıcı ekler, pasife alır, şifresini sıfırlar', (
@@ -668,6 +773,119 @@ void main() {
     expect(find.text('Bu bölüm için yetkiniz yok.'), findsOneWidget);
     await tap(tester, find.text('Haberler'));
     expect(find.text('Yeni haber'), findsOneWidget);
+  });
+
+  Map<String, dynamic> notification(
+    int id,
+    String title,
+    String category,
+  ) =>
+      {
+        'id': id,
+        'createdAt': '2026-12-20T21:30:00Z',
+        'title': title,
+        'message': '$title metni',
+        'category': category,
+        'target': null,
+        'url': null,
+        'sentBy': null,
+        'isPersonal': category == 'whiteDesk',
+      };
+
+  testWidgets('bildirim geçmişi listelenir ve süzülür', (tester) async {
+    server.roles = ['Yonetici'];
+    server.notifications.addAll([
+      notification(4, 'Talebiniz çözüldü', 'whiteDesk'),
+      notification(3, 'Yeni park', 'news'),
+      notification(2, 'Su kesintisi', 'announcements'),
+    ]);
+    await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+    await tap(tester, find.text('Bildirimler'));
+    expect(find.textContaining('Talep sahibine · Otomatik'), findsOneWidget);
+    // Türkiye saatiyle ertesi gündür.
+    expect(find.textContaining('21 Aralık 2026'), findsNWidgets(2));
+    expect(find.text('Su kesintisi'), findsNothing);
+    await tap(tester, find.text('Daha fazla göster'));
+    expect(find.text('Su kesintisi'), findsOneWidget);
+
+    await tap(tester, find.widgetWithText(ChoiceChip, 'Haberler'));
+    expect(find.text('Yeni park'), findsOneWidget);
+    expect(find.text('Talebiniz çözüldü'), findsNothing);
+    await tap(tester, find.widgetWithText(ChoiceChip, 'İhaleler'));
+    expect(find.text('Bu konuda bildirim yok.'), findsOneWidget);
+  });
+
+  testWidgets('basın herkese bildirim gönderir', (tester) async {
+    server.items.addAll([
+      for (final (id, title, isPublished) in [
+        ('1', 'Yayındaki', true),
+        ('2', 'Taslaktaki', false),
+      ])
+        {
+          'id': id,
+          'title': title,
+          'summary': '',
+          'category': 'parks',
+          'isPublished': isPublished,
+          'publishedAt': null,
+          'updatedAt': '2026-12-20T09:00:00Z',
+        },
+    ]);
+    await pumpPanel(tester, token: 'r0');
+    await tap(tester, find.byType(DrawerButton));
+    await tap(tester, find.text('Bildirimler'));
+    expect(find.widgetWithText(ChoiceChip, 'Beyaz Masa'), findsNothing);
+    await tap(tester, find.text('Yeni bildirim'));
+    await tap(tester, find.text('Gönder'));
+    expect(find.text('Bu alan zorunludur.'), findsNWidgets(2));
+    expect(find.text('Bir kategori seçin.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), ' Yol çalışması ');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Yol kapalı.');
+    await tap(
+      tester,
+      find.byType(DropdownButtonFormField<NotificationCategory>),
+    );
+    expect(find.text('Beyaz Masa'), findsNothing);
+    await tap(tester, find.text('Duyurular').last);
+
+    await tap(tester, find.byKey(const ValueKey('target')));
+    await tap(tester, find.text('Web adresi').last);
+    await tester.enterText(find.byType(TextFormField).at(2), 'agri.bel.tr');
+    await tap(tester, find.text('Gönder'));
+    expect(find.text('https:// ile başlayan bir adres girin.'), findsOneWidget);
+
+    await tap(tester, find.byKey(const ValueKey('target')));
+    await tap(tester, find.text('Haber').last);
+    await tap(tester, find.byType(DropdownButtonFormField<String>));
+    expect(find.text('Taslaktaki'), findsNothing);
+    await tap(tester, find.text('Yayındaki').last);
+
+    await tap(tester, find.text('Gönder'));
+    await tap(tester, find.text('Vazgeç'));
+    expect(server.notifications, isEmpty);
+    await tap(tester, find.text('Gönder'));
+    await tap(tester, find.text('Herkese gönder'));
+    final Map<String, dynamic> sent = server.notifications.single;
+    expect(sent['title'], 'Yol çalışması');
+    expect(sent['category'], 'announcements');
+    expect(
+        [sent['target'], sent['targetId'], sent['url']], ['news', '1', null]);
+    expect(find.text('Bildirim gönderildi.'), findsOneWidget);
+    expect(find.textContaining('Gönderen: Basın Birimi'), findsOneWidget);
+  });
+
+  testWidgets('Beyaz Masa personeli toplu bildirim gönderemez', (
+    tester,
+  ) async {
+    server.roles = ['BeyazMasa'];
+    server.dashboard['content'] = null;
+    await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+    expect(find.text('Bildirimler'), findsNothing);
+    GoRouter.of(tester.element(find.text('Beyaz Masa').first))
+        .go('/bildirimler/yeni');
+    await tester.pumpAndSettle();
+    expect(find.text('Bu bölüm için yetkiniz yok.'), findsOneWidget);
   });
 
   testWidgets('vefat ilanı eklenir, düzenlenir ve silinir', (tester) async {
@@ -757,6 +975,74 @@ void main() {
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
   });
 
+  testWidgets('aylık nöbet tablosu önizlenip kaydedilir', (tester) async {
+    final Uint8List sheet = Uint8List.fromList([1, 2, 3]);
+    server.dutyImport = {
+      'month': null,
+      'days': <Object>[],
+      'missingDates': <Object>[],
+      'createdPharmacies': <Object>[],
+      'updatedPharmacies': <Object>[],
+      'errors': ['3. satır: Tarih boş.'],
+    };
+    await pumpPanel(
+      tester,
+      token: 'r0',
+      sheet: sheet,
+      size: const Size(400, 1600),
+    );
+    await tap(tester, find.byType(DrawerButton));
+    await tap(tester, find.text('Eczaneler'));
+    await tap(tester, find.text("Excel'den yükle"));
+    await tap(tester, find.text('Excel dosyası seç'));
+    expect(find.text('Dosyada 1 hata var'), findsOneWidget);
+    expect(find.text('3. satır: Tarih boş.'), findsOneWidget);
+    expect(find.textContaining('günü kaydet'), findsNothing);
+
+    server.dutyImport = {
+      'month': '2027-01-01',
+      'days': [
+        {
+          'date': '2027-01-01',
+          'startsAt': '18:00:00',
+          'endsAt': '08:00:00',
+          'pharmacies': ['Şifa', 'Deva'],
+          'isReplaced': true,
+        },
+      ],
+      'missingDates': ['2027-01-02', '2027-01-03'],
+      'createdPharmacies': [
+        {
+          'id': '1',
+          'name': 'Deva',
+          'district': 'patnos',
+          'phone': '0472 215 00 01',
+          'address': 'Cadde',
+        },
+      ],
+      'updatedPharmacies': <Object>[],
+      'errors': <Object>[],
+    };
+    await tap(tester, find.text('Başka dosya seç'));
+    expect(find.text('1 günün kayıtlı nöbeti değişecek'), findsOneWidget);
+    expect(find.text('Bu günlere dokunulmaz: 2, 3'), findsOneWidget);
+    expect(find.textContaining('Deva (Patnos)'), findsOneWidget);
+    expect(
+      find.text('01 Ocak 2027 Cuma, 18:00 – 08:00: Şifa, Deva'),
+      findsOneWidget,
+    );
+    expect(server.dutyImports.map((item) => item.$1), ['false', 'false']);
+
+    await tap(tester, find.text('1 günü kaydet'));
+    expect(server.dutyImports.last.$1, 'true');
+    expect(server.dutyImports.last.$2, sheet);
+    expect(
+      find.text('Ocak 2027 için 1 günün nöbeti kaydedildi.'),
+      findsOneWidget,
+    );
+    expect(find.text('Eczane kayıtları'), findsOneWidget);
+  });
+
   testWidgets('kayıtlı nöbet listede ve formda görünür', (tester) async {
     final DateTime day = TurkeyTime.now().add(const Duration(days: 3));
     // Açılıştaki duyuru listesi aynı kayıtları okumasın diye sonradan eklenir.
@@ -785,7 +1071,7 @@ void main() {
   });
 
   group('Beyaz Masa', () {
-    Map<String, dynamic> request(int no, {bool hasPhoto = false}) => {
+    Map<String, dynamic> request(int no, {bool hasFiles = false}) => {
           'id': 't$no',
           'trackingCode': 'BM-22222-2222$no',
           'category': 'lighting',
@@ -794,7 +1080,10 @@ void main() {
           'locationNote': null,
           'fullName': 'Deneme Kişi',
           'phone': '05000000001',
-          'hasPhoto': hasPhoto,
+          'hasPhoto': hasFiles,
+          'hasVideo': hasFiles,
+          'photos': hasFiles ? ['f1', 'f2'] : <String>[],
+          'videoUrl': hasFiles ? '/api/requests/video/anahtar' : null,
           'status': 'alindi',
           'reply': null,
           'createdAt': '2026-12-20T10:00:00Z',
@@ -803,10 +1092,10 @@ void main() {
 
     testWidgets('görevli yalnızca talepleri görür ve yanıtlar', (tester) async {
       server.roles = ['BeyazMasa'];
-      server.requests.addAll([request(1, hasPhoto: true), request(2)]);
+      server.requests.addAll([request(1, hasFiles: true), request(2)]);
       await pumpPanel(tester, token: 'r0', size: const Size(1280, 1400));
 
-      // Giriş, görevlinin tek bölümünü açar.
+      await tap(tester, find.text('Beyaz Masa'));
       expect(find.text('2 talep'), findsOneWidget);
       expect(find.text('Duyurular'), findsNothing);
       expect(find.text('Kullanıcılar'), findsNothing);
@@ -815,8 +1104,10 @@ void main() {
       expect(find.text('05000000001'), findsOneWidget);
       expect(find.text('Konum tarifi'), findsNothing);
       // Görsel gerçek zamanda çözülür; o ana kadar yer kaplamaz.
+      expect(find.byTooltip('Büyüt'), findsNWidgets(2));
+      expect(find.text('Videoyu izle'), findsOneWidget);
       final Finder photo = find.descendant(
-        of: find.byTooltip('Büyüt'),
+        of: find.byTooltip('Büyüt').first,
         matching: find.byType(Image),
       );
       await tester.runAsync(
@@ -872,6 +1163,333 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Bu bölüm için yetkiniz yok.'), findsOneWidget);
       expect(server.requestQueries, isEmpty);
+    });
+  });
+
+  group('Görünüm ve gezinme', () {
+    Finder modeItem(String label) =>
+        find.widgetWithText(CheckedPopupMenuItem<ThemeMode>, label);
+    Brightness brightness(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(Scaffold).first)).brightness;
+
+    testWidgets('koyu mod seçilir ve sonraki açılışta korunur', (tester) async {
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+      expect(brightness(tester), Brightness.light);
+      expect(find.byType(PanelLogo), findsOneWidget);
+
+      await tap(tester, find.byTooltip('Görünüm'));
+      await tap(tester, modeItem('Koyu mod'));
+      expect(brightness(tester), Brightness.dark);
+      expect(themeStore.value, 'dark');
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+      expect(brightness(tester), Brightness.dark);
+
+      // Cihaz ayarı açık moddadır.
+      await tap(tester, find.byTooltip('Görünüm'));
+      await tap(tester, modeItem('Cihazın ayarı'));
+      expect(brightness(tester), Brightness.light);
+    });
+
+    testWidgets('görünüm girişten önce de değişir', (tester) async {
+      await pumpPanel(tester);
+      expect(find.byType(PanelLogo), findsOneWidget);
+      await tap(tester, find.byTooltip('Görünüm'));
+      await tap(tester, modeItem('Koyu mod'));
+      expect(brightness(tester), Brightness.dark);
+    });
+
+    testWidgets('bölümlerden ana sayfaya dönülür', (tester) async {
+      await pumpPanel(tester, token: 'r0', size: const Size(360, 800));
+      expect(find.byType(BackButton), findsNothing);
+      await tap(tester, find.byType(DrawerButton));
+      await tap(tester, find.text('Haberler'));
+      expect(find.byType(DrawerButton), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      expect(find.text('Bekleyen iş yok'), findsOneWidget);
+
+      // Android'in geri tuşu.
+      await tap(tester, find.byType(DrawerButton));
+      await tap(tester, find.text('Haberler'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Bekleyen iş yok'), findsOneWidget);
+    });
+
+    testWidgets('ana sayfadan açılan form ana sayfaya döner', (tester) async {
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+      await tap(tester, find.text('Yeni duyuru'));
+      await tap(tester, find.byType(BackButton));
+      expect(find.text('Bekleyen iş yok'), findsOneWidget);
+
+      await tap(tester, find.text('Yeni duyuru'));
+      await tester.enterText(find.byType(TextFormField).first, 'Yarım');
+      await tester.pump();
+      await tap(tester, find.byType(BackButton));
+      await tap(tester, find.text('Kaydetmeden çık'));
+      expect(find.text('Bekleyen iş yok'), findsOneWidget);
+    });
+  });
+
+  group('Ana sayfa', () {
+    final DateTime today = TurkeyTime.now();
+    String day(int offset) => DateFormatter.isoDate(
+          DateTime.utc(today.year, today.month, today.day + offset),
+        );
+
+    void fill() {
+      server.roles = ['Yonetici'];
+      server.dashboard = {
+        'content': {
+          'drafts': [
+            {'module': 'news', 'count': 8},
+            {'module': 'applicationGuides', 'count': 6},
+          ],
+          'upcomingEvents': 3,
+          'missingDuties': [day(1)],
+        },
+        'requests': {
+          'new': 5,
+          'inProgress': 4,
+          'overdue': 2,
+          'overdueDays': 7,
+          'daily': [
+            for (int i = 29; i >= 0; i--)
+              {'date': day(-i), 'count': i == 3 ? 9 : 0},
+          ],
+          'categories': [
+            {'category': 'water', 'count': 7},
+            {'category': 'lighting', 'count': 2},
+          ],
+        },
+        'recentLogs': [
+          {
+            'id': 1,
+            'createdAt': '2026-12-28T22:30:00Z',
+            'userName': 'Ayşe Y.',
+            'module': 'announcements',
+            'action': 'published',
+            'targetName': 'Su kesintisi',
+            'detail': null,
+          },
+        ],
+      };
+    }
+
+    testWidgets('yönetici beş bölümü yan yana görür', (tester) async {
+      fill();
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+
+      expect(find.text('14'), findsOneWidget, reason: 'toplam taslak');
+      expect(
+        find.text('2 talep 7 günden uzun süredir bekliyor'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Yarın için nöbetçi eczane girilmemiş'),
+        findsOneWidget,
+      );
+      expect(find.text('8 haber taslakta bekliyor'), findsOneWidget);
+      expect(find.text('6 başvuru rehberi taslakta bekliyor'), findsOneWidget);
+      expect(find.text('Son 30 günde gelen talepler: 9'), findsOneWidget);
+      expect(
+        find.byTooltip('${DateFormatter.long(DateTime.parse(day(-3)))}: '
+            '9 talep'),
+        findsOneWidget,
+      );
+      expect(find.text('Su ve Kanalizasyon'), findsOneWidget);
+      expect(find.text('Duyuru yayımladı: Su kesintisi'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Hızlı ekle')).dy,
+        tester.getTopLeft(find.text('Dikkat gerekenler')).dy,
+      );
+
+      await tap(tester, find.text('Tümünü gör'));
+      expect(find.text('Henüz işlem kaydı yok.'), findsOneWidget);
+    });
+
+    testWidgets('dar ekranda bölümler alt alta dizilir', (tester) async {
+      fill();
+      await pumpPanel(tester, token: 'r0', size: const Size(360, 800));
+      final List<double> tops = [
+        for (final String text in [
+          'Yeni talep',
+          'İncelenen talep',
+          'Yayın bekleyen taslak',
+          'Yaklaşan etkinlik',
+          'Dikkat gerekenler',
+          'Hızlı ekle',
+          'Son 30 günde gelen talepler: 9',
+          'Konulara göre, son 30 gün',
+          'Son işlemler',
+        ])
+          tester.getTopLeft(find.text(text)).dy,
+      ];
+      expect(tops, [...tops]..sort());
+      expect(tops.toSet(), hasLength(tops.length));
+    });
+
+    testWidgets('kart ve uyarılar listeyi filtreli açar', (tester) async {
+      fill();
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+
+      await tap(tester, find.text('İncelenen talep'));
+      expect(
+        server.requestQueries.last,
+        {'status': 'inceleniyor', 'skip': '0'},
+      );
+      await tap(tester, find.text('Ana Sayfa'));
+      await tap(tester, find.textContaining('uzun süredir'));
+      expect(server.requestQueries.last, {'overdue': 'true', 'skip': '0'});
+      await tap(tester, find.text('Tümü'));
+      expect(server.requestQueries.last, {'skip': '0'});
+
+      server.items.addAll([
+        for (final (String title, bool isPublished) in [
+          ('Taslak haber', false),
+          ('Yayındaki haber', true),
+        ])
+          server._stored(title, {
+            'title': title,
+            'summary': 'Özet',
+            'content': '',
+            'category': 'parks',
+            'imageUrl': null,
+            'isPublished': isPublished,
+          }),
+      ]);
+      await tap(tester, find.text('Ana Sayfa'));
+      await tap(tester, find.text('8 haber taslakta bekliyor'));
+      expect(find.text('Taslak haber'), findsOneWidget);
+      expect(find.text('Yayındaki haber'), findsNothing);
+      // Düzenlemeden dönünce filtre korunur.
+      await tap(tester, find.text('Taslak haber'));
+      await tap(tester, find.byType(BackButton));
+      expect(find.text('Taslak haber'), findsOneWidget);
+      expect(find.text('Yayındaki haber'), findsNothing);
+    });
+
+    testWidgets('görevli içerik bölümlerini görmez', (
+      tester,
+    ) async {
+      fill();
+      server.roles = ['BeyazMasa'];
+      server.dashboard['content'] = null;
+      server.dashboard['recentLogs'] = null;
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+      expect(find.text('Yeni talep'), findsOneWidget);
+      expect(find.text('Yaklaşan etkinlik'), findsNothing);
+      expect(find.text('Hızlı ekle'), findsNothing);
+      expect(find.text('Son işlemler'), findsNothing);
+    });
+
+    testWidgets('sunucuya ulaşılamazsa yeniden denenir', (tester) async {
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+      expect(find.text('Yeni talep'), findsNothing);
+      server.isOffline = true;
+      await tap(tester, find.byTooltip('Yenile'));
+      expect(find.textContaining('Sunucuya ulaşılamadı'), findsOneWidget);
+      server.isOffline = false;
+      await tap(tester, find.text('Tekrar dene'));
+      expect(find.text('Bekleyen iş yok'), findsOneWidget);
+    });
+  });
+
+  group('İşlem kayıtları', () {
+    Map<String, dynamic> log(
+      int id,
+      String module,
+      String action, {
+      String? target,
+      String? detail,
+    }) =>
+        {
+          'id': id,
+          'createdAt': '2026-12-28T22:30:00Z',
+          'userName': 'Ayşe Y.',
+          'module': module,
+          'action': action,
+          'targetName': target,
+          'detail': detail,
+        };
+
+    testWidgets('yönetici kayıtları görür, filtreler ve eskileri açar', (
+      tester,
+    ) async {
+      server.roles = ['Yonetici'];
+      server.users.add({
+        'id': 'u7',
+        'email': 'ayse@agri.test',
+        'fullName': 'Ayşe Yılmaz',
+        'roles': ['Basin'],
+        'isActive': true,
+        'mustChangePassword': false,
+      });
+      server.auditLogs.addAll([
+        log(3, 'requests', 'updated',
+            target: 'BM-22222-22222', detail: 'Durum: Alındı → Çözüldü'),
+        log(2, 'sessions', 'signedIn'),
+        log(1, 'news', 'deleted', target: 'Eski haber'),
+      ]);
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1400));
+      await tap(tester, find.text('İşlem Kayıtları'));
+
+      expect(
+        find.text('Beyaz Masa talebi düzenledi: BM-22222-22222'),
+        findsOneWidget,
+      );
+      expect(find.text('Durum: Alındı → Çözüldü'), findsOneWidget);
+      expect(find.text('Panele giriş yaptı'), findsOneWidget);
+      // Cihazın saat dilimi ne olursa olsun Türkiye saati yazılır.
+      expect(find.text('29 Aralık 2026 · 01:30'), findsNWidgets(2));
+
+      await tap(tester, find.text('Daha fazla göster'));
+      expect(server.auditQueries.last, {'before': '2'});
+      expect(find.text('Haber sildi: Eski haber'), findsOneWidget);
+      expect(find.text('Daha fazla göster'), findsNothing);
+
+      await tap(tester, find.byKey(const ValueKey('user')));
+      await tap(tester, find.text('Ayşe Yılmaz').last);
+      expect(server.auditQueries.last, {'userId': 'u7'});
+      await tap(tester, find.byKey(const ValueKey('module')));
+      await tap(tester, find.text('Etkinlikler').last);
+      expect(server.auditQueries.last, {'userId': 'u7', 'module': 'events'});
+      expect(
+        find.text('Seçtiğiniz filtrelere uygun kayıt yok.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('tarih aralığı ters seçilemez', (tester) async {
+      server.roles = ['Yonetici'];
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 1400));
+      await tap(tester, find.text('İşlem Kayıtları'));
+      expect(find.text('Henüz işlem kaydı yok.'), findsOneWidget);
+
+      await tap(tester, find.text('Bitiş'));
+      await tap(tester, find.text('15'));
+      await tap(tester, find.text('Tamam'));
+      final String day = server.auditQueries.last['to']!;
+      expect(day, endsWith('-15'));
+
+      await tap(tester, find.text('Başlangıç'));
+      await tap(tester, find.text('20'));
+      await tap(tester, find.text('Tamam'));
+      final String later = day.replaceRange(8, 10, '20');
+      expect(server.auditQueries.last, {'from': later, 'to': later});
+
+      await tap(tester, find.byTooltip('Bitiş: temizle'));
+      expect(server.auditQueries.last, {'from': later});
+    });
+
+    testWidgets('yönetici olmayan göremez', (tester) async {
+      await pumpPanel(tester, token: 'r0', size: const Size(1280, 800));
+      expect(find.text('İşlem Kayıtları'), findsNothing);
+      GoRouter.of(tester.element(find.text('Haberler'))).go('/islem-kayitlari');
+      await tester.pumpAndSettle();
+      expect(find.text('Bu bölüm için yetkiniz yok.'), findsOneWidget);
+      expect(server.auditQueries, isEmpty);
     });
   });
 

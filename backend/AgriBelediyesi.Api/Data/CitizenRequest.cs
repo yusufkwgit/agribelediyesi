@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 
 namespace AgriBelediyesi.Api.Data;
@@ -24,10 +25,13 @@ public enum RequestStatus
 
 /// <summary>
 /// Beyaz Masa talebi. Kişisel veri içerir: yalnızca yetkili personele, takip koduyla
-/// soran vatandaşa ise iletişim bilgisi ve fotoğraf olmadan verilir.
+/// soran vatandaşa ise iletişim bilgisi ve dosyalar olmadan verilir.
 /// </summary>
 public class CitizenRequest
 {
+    /// <summary>Bu kadar günde sonuçlanmayan talep gecikmiş sayılır.</summary>
+    public const int OverdueDays = 7;
+
     public Guid Id { get; set; }
 
     /// <summary>Talebi sorgulamanın tek anahtarı; bkz. <see cref="Data.TrackingCode"/>.</summary>
@@ -43,8 +47,7 @@ public class CitizenRequest
     public string? FullName { get; set; }
     public required string Phone { get; set; }
 
-    /// <summary>Özel klasördeki dosya adı; hiçbir yanıtta yer almaz.</summary>
-    public string? PhotoFile { get; set; }
+    public List<RequestFile> Files { get; set; } = [];
 
     public RequestStatus Status { get; set; }
 
@@ -53,6 +56,32 @@ public class CitizenRequest
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+
+    public static Expression<Func<CitizenRequest, bool>> IsOverdue(DateTime utcNow)
+    {
+        var limit = utcNow.AddDays(-OverdueDays);
+        return r => (r.Status == RequestStatus.Alindi || r.Status == RequestStatus.Inceleniyor) &&
+            r.CreatedAt < limit;
+    }
+}
+
+public enum RequestFileKind
+{
+    Photo,
+    Video,
+}
+
+/// <summary>Talebe eklenen fotoğraf veya video.</summary>
+public class RequestFile
+{
+    public Guid Id { get; set; }
+    public Guid RequestId { get; set; }
+    public RequestFileKind Kind { get; set; }
+
+    /// <summary>Özel klasördeki dosya adı; hiçbir yanıtta yer almaz.</summary>
+    public required string FileName { get; set; }
+
+    public int SortOrder { get; set; }
 }
 
 /// <summary>

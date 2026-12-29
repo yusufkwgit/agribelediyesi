@@ -1,10 +1,12 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:agri_ortak/agri_ortak.dart';
 
 import '../../../account/data/account_session.dart';
+import '../media_picker.dart';
 import '../tracking_code_store.dart';
+
+typedef RequestVideo = ({XFile file, int length});
 
 /// Vatandaşın formda girdiği bilgiler.
 typedef NewRequest = ({
@@ -14,15 +16,18 @@ typedef NewRequest = ({
   String description,
   String fullName,
   String phone,
-  Uint8List? photo,
+  List<Uint8List> photos,
+  RequestVideo? video,
 });
 
 /// Beyaz Masa talepleri veri kaynağı. Başarısızlık [ApiException] olarak yansır.
 abstract interface class WhiteDeskRepository {
-  /// Hesaptaki ve bu cihazdan izlenen taleplerin güncel hâli.
+  /// Giriş yapılmışsa yalnızca hesaptaki, yapılmamışsa bu cihazda izlenen
+  /// taleplerin güncel hâli.
   Future<List<CitizenRequest>> fetchRequests();
 
-  /// Talebi takip koduyla sorgular; [remember] ise izlenenlere ekler.
+  /// Talebi takip koduyla sorgular. [remember] ise ve giriş yapılmamışsa
+  /// cihazda izlenenlere ekler.
   Future<CitizenRequest> track(String code, {bool remember = true});
 
   /// Talebi gönderir; dönen kayıtta takip kodu bulunur.
@@ -47,39 +52,62 @@ class ApiWhiteDeskRepository implements WhiteDeskRepository {
 
   @override
   Future<List<CitizenRequest>> fetchRequests() async {
-    final List<CitizenRequest> own = await _fetchFromAccount();
-    final Set<String> known = {for (final item in own) item.trackingCode};
+    final AccountSession? account = _account;
+    // Cihazdaki kodlar başka birinin olabilir; hesabın listesine karışmaz.
+    if (account != null && await account.ensureReady()) {
+      return _fetchFromAccount(account);
+    }
     final List<CitizenRequest?> tracked = await Future.wait([
-      for (final String code in await _codes.read())
-        if (!known.contains(code)) _fetchIfExists(code),
+      for (final String code in await _codes.read()) _fetchIfExists(code),
     ]);
-    return [...own, ...tracked.nonNulls];
+    return tracked.nonNulls.toList();
   }
 
   @override
   Future<CitizenRequest> track(String code, {bool remember = true}) async {
     final CitizenRequest request = await _fetch(code);
-    if (remember) await _remember(request);
+    if (remember && _account?.status != AccountStatus.signedIn) {
+      await _remember(request);
+    }
     return request;
   }
 
   @override
   Future<CitizenRequest> submit(NewRequest request) async {
-    final Uint8List? photo = request.photo;
+    final RequestVideo? video = request.video;
     final AccountSession? account = _account;
     final bool isSignedIn = account != null && await account.ensureReady();
+    // Oturumun süresi dolduysa video iki kez yüklenmeden önce yenilensin.
+    if (isSignedIn && video != null) await _fetchFromAccount(account);
     final Object? json = await (isSignedIn ? account.send : _api.send)(
       'POST',
       _path,
-      body: {
-        'category': request.category.name,
-        'neighborhood': request.neighborhood,
-        'locationNote': request.locationNote,
-        'description': request.description,
-        'fullName': request.fullName,
-        'phone': request.phone,
-        if (photo != null) 'photo': base64Encode(photo),
-      },
+      body: FormBody(
+        fields: {
+          'category': request.category.name,
+          'neighborhood': request.neighborhood,
+          'locationNote': request.locationNote,
+          'description': request.description,
+          'fullName': request.fullName,
+          'phone': request.phone,
+        },
+        files: [
+          for (final Uint8List photo in request.photos)
+            (
+              field: 'photos',
+              name: 'foto.jpg',
+              length: photo.length,
+              openRead: () => Stream.value(photo),
+            ),
+          if (video != null)
+            (
+              field: 'video',
+              name: 'video',
+              length: video.length,
+              openRead: video.file.openRead,
+            ),
+        ],
+      ),
     );
     final CitizenRequest created =
         CitizenRequest.fromJson(json! as Map<String, dynamic>);
@@ -88,9 +116,9 @@ class ApiWhiteDeskRepository implements WhiteDeskRepository {
     return created;
   }
 
-  Future<List<CitizenRequest>> _fetchFromAccount() async {
-    final AccountSession? account = _account;
-    if (account == null || !await account.ensureReady()) return const [];
+  Future<List<CitizenRequest>> _fetchFromAccount(
+    AccountSession account,
+  ) async {
     final Object? json = await account.send('GET', '/api/citizen/requests');
     return [
       for (final Object? item in json! as List<dynamic>)

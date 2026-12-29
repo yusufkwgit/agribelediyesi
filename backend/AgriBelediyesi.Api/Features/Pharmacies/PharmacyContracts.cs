@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using AgriBelediyesi.Api.Data;
 
 namespace AgriBelediyesi.Api.Features.Pharmacies;
@@ -13,18 +14,36 @@ public record AdminPharmacy(Guid Id, string Name, District District, string Phon
 
 public record AdminDutyDay(DateOnly Date, TimeOnly StartsAt, TimeOnly EndsAt, IReadOnlyList<Guid> PharmacyIds);
 
-public record SavePharmacyRequest(
+/// <param name="IsReplaced">Günün önceden girilmiş nöbeti tablodakiyle değişir.</param>
+public record DutyImportDay(
+    DateOnly Date, TimeOnly StartsAt, TimeOnly EndsAt, IReadOnlyList<string> Pharmacies, bool IsReplaced);
+
+/// <summary>Tablonun önizlemesi veya kaydedilmiş hali. Hata varsa yalnızca <c>Errors</c> doludur.</summary>
+/// <param name="Month">Ayın ilk günü.</param>
+/// <param name="MissingDates">Ayın tabloda bulunmayan günleri; bunların nöbetine dokunulmaz.</param>
+public record DutyImportResult(
+    DateOnly? Month, IReadOnlyList<DutyImportDay> Days, IReadOnlyList<DateOnly> MissingDates,
+    IReadOnlyList<AdminPharmacy> CreatedPharmacies, IReadOnlyList<AdminPharmacy> UpdatedPharmacies,
+    IReadOnlyList<string> Errors);
+
+public partial record SavePharmacyRequest(
     [Required(ErrorMessage = "Eczane adı zorunludur.")]
     [MaxLength(150, ErrorMessage = "Eczane adı en fazla 150 karakter olabilir.")]
     string Name,
     [Required(ErrorMessage = "İlçe zorunludur.")]
     District? District,
     [Required(ErrorMessage = "Telefon zorunludur.")]
-    [RegularExpression(@"^\+?[0-9 ()\-]{7,20}$", ErrorMessage = "Geçerli bir telefon numarası girin.")]
+    [RegularExpression(SavePharmacyRequest.PhoneRegex, ErrorMessage = "Geçerli bir telefon numarası girin.")]
     string Phone,
     [Required(ErrorMessage = "Adres zorunludur.")]
     [MaxLength(300, ErrorMessage = "Adres en fazla 300 karakter olabilir.")]
-    string Address);
+    string Address)
+{
+    private const string PhoneRegex = @"^\+?[0-9 ()\-]{7,20}$";
+
+    [GeneratedRegex(PhoneRegex)]
+    public static partial Regex PhonePattern();
+}
 
 /// <summary>Günün nöbetini bütünüyle değiştirir; boş liste nöbeti siler.</summary>
 public record SaveDutyDayRequest(

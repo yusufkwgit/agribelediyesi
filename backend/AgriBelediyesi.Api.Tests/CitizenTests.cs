@@ -259,7 +259,7 @@ public class CitizenTests(ApiFactory factory) : IClassFixture<ApiFactory>
         };
         async Task<string> Send(HttpClient client)
         {
-            var response = await client.PostAsJsonAsync("/api/requests", request);
+            var response = await client.PostAsync("/api/requests", RequestForm.From(request));
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("trackingCode").GetString()!;
         }
@@ -278,7 +278,7 @@ public class CitizenTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var expired = factory.NewClient();
         expired.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "gecersiz");
-        Assert.Equal(HttpStatusCode.Unauthorized, (await expired.PostAsJsonAsync("/api/requests", request)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await expired.PostAsync("/api/requests", RequestForm.From(request))).StatusCode);
 
         Assert.Equal(HttpStatusCode.BadRequest,
             (await client.PostAsJsonAsync($"{Url}/delete-account", new { password = "yanlis" })).StatusCode);

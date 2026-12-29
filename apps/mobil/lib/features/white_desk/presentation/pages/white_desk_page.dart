@@ -80,11 +80,16 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
             const SizedBox(height: AppSpacing.xl),
             const SectionHeader(title: 'Taleplerim'),
             const SizedBox(height: AppSpacing.md),
-            if (context.watch<AccountSession>().status ==
-                AccountStatus.signedOut) ...[
+            if (context.watch<AccountSession>().status
+                case final AccountStatus status
+                when status == AccountStatus.signedOut ||
+                    status == AccountStatus.signedIn) ...[
               Text(
-                'Talepleriniz bu cihazda izlenir. Giriş yaparsanız yeni '
-                'talepleriniz hesabınızda saklanır.',
+                status == AccountStatus.signedIn
+                    ? 'Hesabınızla gönderdiğiniz talepler. Giriş yapmadan '
+                        'gönderdiklerinizi takip koduyla sorgulayabilirsiniz.'
+                    : 'Talepleriniz bu cihazda izlenir. Giriş yaparsanız yeni '
+                        'talepleriniz hesabınızda saklanır.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),

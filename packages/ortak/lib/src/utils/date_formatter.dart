@@ -47,6 +47,10 @@ abstract final class DateFormatter {
   static String long(DateTime date) =>
       '${_twoDigits(date.day)} ${_months[date.month - 1]} ${date.year}';
 
+  /// Örnek: `Aralık 2026`
+  static String month(DateTime date) =>
+      '${_months[date.month - 1]} ${date.year}';
+
   /// API'nin saatsiz tarih biçimi. Örnek: `2026-12-09`
   static String isoDate(DateTime date) =>
       '${date.year}-${_twoDigits(date.month)}-${_twoDigits(date.day)}';

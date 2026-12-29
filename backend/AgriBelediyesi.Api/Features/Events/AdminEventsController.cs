@@ -1,4 +1,5 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using AgriBelediyesi.Api.Features.Images;
 using Microsoft.AspNetCore.Authorization;
@@ -11,7 +12,7 @@ namespace AgriBelediyesi.Api.Features.Events;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/events")]
-public class AdminEventsController(AppDbContext db, ContentImages images, TimeProvider clock) : ControllerBase
+public class AdminEventsController(AppDbContext db, ContentImages images, AuditLogger audit, TimeProvider clock) : ControllerBase
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -41,6 +42,7 @@ public class AdminEventsController(AppDbContext db, ContentImages images, TimePr
         var item = new Event { Title = "", Venue = "", CreatedAt = Now };
         Apply(item, request);
         db.Events.Add(item);
+        audit.AddCreated(AuditModule.Events, item.Id, item.Title, item.IsPublished);
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = item.Id }, ToDetail(item));
     }
@@ -52,7 +54,9 @@ public class AdminEventsController(AppDbContext db, ContentImages images, TimePr
         if (item is null) return NotFound();
         if (!images.Validate(request.ImageUrl, ModelState)) return ValidationProblem(ModelState);
         var oldImage = item.ImageUrl;
+        var wasPublished = item.IsPublished;
         Apply(item, request);
+        audit.AddUpdated(AuditModule.Events, item.Id, item.Title, wasPublished, item.IsPublished);
         await db.SaveChangesAsync();
         await images.DeleteIfUnusedAsync(oldImage);
         return ToDetail(item);
@@ -64,6 +68,7 @@ public class AdminEventsController(AppDbContext db, ContentImages images, TimePr
         var item = await db.Events.FindAsync(id);
         if (item is null) return NotFound();
         db.Events.Remove(item);
+        audit.Add(AuditAction.Deleted, AuditModule.Events, item.Id, item.Title);
         await db.SaveChangesAsync();
         await images.DeleteIfUnusedAsync(item.ImageUrl);
         return NoContent();

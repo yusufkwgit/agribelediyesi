@@ -1,6 +1,7 @@
 using AgriBelediyesi.Api.Data;
 using AgriBelediyesi.Api.Features.Auth;
 using AgriBelediyesi.Api.Features.Images;
+using AgriBelediyesi.Api.Features.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -13,18 +14,17 @@ namespace AgriBelediyesi.Api.Features.Requests;
 [ApiController]
 [AllowAnonymous]
 [Route("api/requests")]
-public class RequestsController(AppDbContext db, ImageStore images, TimeProvider clock) : ControllerBase
+public class RequestsController(
+    AppDbContext db, ImageStore images, RequestFiles requestFiles, VideoLinks videoLinks,
+    NotificationService notifications, TimeProvider clock) : ControllerBase
 {
     public const string CreateRateLimit = "request-create";
     public const string TrackRateLimit = "request-track";
 
-    // Fotoğraf base64 olarak üçte bir büyür.
-    private const int MaxBodyBytes = ImageStore.MaxUploadBytes / 3 * 4 + 64 * 1024;
-
     [HttpPost]
     [EnableRateLimiting(CreateRateLimit)]
-    [RequestSizeLimit(MaxBodyBytes)]
-    public async Task<ActionResult<TrackedRequest>> Create(CreateRequestRequest request)
+    [RequestSizeLimit(RequestFiles.MaxBodyBytes)]
+    public async Task<ActionResult<TrackedRequest>> Create([FromForm] CreateRequestRequest request)
     {
         // Süresi dolmuş token'la gelen talep sessizce hesapsız kaydedilmesin; istemci yenileyip tekrarlar.
         if (Request.Headers.Authorization.Count > 0 && User.Identity is not { IsAuthenticated: true })
@@ -33,22 +33,9 @@ public class RequestsController(AppDbContext db, ImageStore images, TimeProvider
                 statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        string? photo = null;
-        if (request.Photo is { Length: > 0 } bytes)
-        {
-            if (bytes.Length > ImageStore.MaxUploadBytes)
-            {
-                return Problem("Fotoğraf en fazla 10 MB olabilir.",
-                    statusCode: StatusCodes.Status413PayloadTooLarge);
-            }
-
-            photo = await images.SavePrivateAsync(bytes);
-            if (photo is null)
-            {
-                return Problem("Fotoğraf okunamadı. JPEG, PNG veya WebP görsel seçin.",
-                    statusCode: StatusCodes.Status400BadRequest);
-            }
-        }
+        var (files, error, statusCode) =
+            await requestFiles.SaveAsync(request.Photos ?? [], request.Video, HttpContext.RequestAborted);
+        if (error is not null) return Problem(error, statusCode: statusCode);
 
         var now = clock.GetUtcNow().UtcDateTime;
         var item = new CitizenRequest
@@ -63,20 +50,20 @@ public class RequestsController(AppDbContext db, ImageStore images, TimeProvider
             LocationNote = Clean(request.LocationNote),
             FullName = Clean(request.FullName),
             Phone = request.Phone.Trim(),
-            PhotoFile = photo,
+            Files = files,
             Status = RequestStatus.Alindi,
             CreatedAt = now,
             UpdatedAt = now,
         };
         db.Requests.Add(item);
+        notifications.AddRequestCreated(item);
         try
         {
             await db.SaveChangesAsync();
         }
         catch
         {
-            // Kaydı olmayan kişisel fotoğraf diskte kalmasın.
-            if (photo is not null) images.DeletePrivate(photo);
+            requestFiles.Delete(files);
             throw;
         }
 
@@ -95,6 +82,18 @@ public class RequestsController(AppDbContext db, ImageStore images, TimeProvider
         return item is null
             ? Problem("Bu koda ait talep bulunamadı.", statusCode: StatusCodes.Status404NotFound)
             : TrackedRequest.From(item);
+    }
+
+    /// <summary>Bağlantıyı yalnızca panel verir; bkz. <see cref="VideoLinks"/>.</summary>
+    [HttpGet("video/{token}")]
+    public IActionResult Video(string token)
+    {
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return videoLinks.Read(token) is { } name && images.OpenPrivate(name) is { } stream
+            ? File(stream, ImageStore.VideoContentTypeOf(name), enableRangeProcessing: true)
+            : Problem("Bağlantının süresi dolmuş. Talebi panelde yeniden açın.",
+                statusCode: StatusCodes.Status404NotFound);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

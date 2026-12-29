@@ -12,12 +12,14 @@ import '../features/city_guide/data/repositories/city_guide_repository.dart';
 import '../features/events/data/repositories/event_repository.dart';
 import '../features/home/presentation/providers/home_provider.dart';
 import '../features/news/data/repositories/news_repository.dart';
+import '../features/notifications/data/repositories/notification_repository.dart';
+import '../features/notifications/presentation/providers/notifications_provider.dart';
 import '../features/obituaries/data/repositories/obituary_repository.dart';
 import '../features/pharmacies/data/repositories/pharmacy_repository.dart';
 import '../features/tenders/data/repositories/tender_repository.dart';
 import '../features/transport/data/repositories/bus_route_repository.dart';
 import '../features/transport/data/repositories/transport_repository.dart';
-import '../features/white_desk/data/photo_picker.dart';
+import '../features/white_desk/data/media_picker.dart';
 import '../features/white_desk/data/repositories/white_desk_repository.dart';
 import '../features/white_desk/presentation/providers/white_desk_provider.dart';
 import '../shared/providers/theme_provider.dart';
@@ -39,8 +41,9 @@ class AgriBelediyesiApp extends StatefulWidget {
     this.pharmacyRepository = const MockPharmacyRepository(),
     this.transportRepository = const MockTransportRepository(),
     this.tenderRepository = const MockTenderRepository(),
+    this.notificationRepository,
     this.whiteDeskRepository,
-    this.pickPhoto = pickPhotoFromDevice,
+    this.mediaPicker = const MediaPicker(),
     this.router,
     this.initialThemeMode = ThemeMode.light,
   });
@@ -58,9 +61,12 @@ class AgriBelediyesiApp extends StatefulWidget {
   final TransportRepository transportRepository;
   final TenderRepository tenderRepository;
 
+  /// Verilmezse bellekte tutulan örnek bildirimler kullanılır.
+  final NotificationRepository? notificationRepository;
+
   /// Verilmezse talepleri bellekte tutan örnek veri kaynağı kullanılır.
   final WhiteDeskRepository? whiteDeskRepository;
-  final PhotoPick pickPhoto;
+  final MediaPicker mediaPicker;
 
   /// Testlerde farklı başlangıç sayfası vermek için kullanılabilir.
   final GoRouter? router;
@@ -76,6 +82,8 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
   late final GoRouter _router = widget.router ?? AppRouter.create();
   late final WhiteDeskRepository _whiteDeskRepository =
       widget.whiteDeskRepository ?? MockWhiteDeskRepository();
+  late final NotificationRepository _notificationRepository =
+      widget.notificationRepository ?? MockNotificationRepository();
 
   late final AccountSession _account = widget.accountSession ??
       AccountSession(
@@ -116,7 +124,7 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
         Provider<PharmacyRepository>.value(value: widget.pharmacyRepository),
         Provider<TransportRepository>.value(value: widget.transportRepository),
         Provider<TenderRepository>.value(value: widget.tenderRepository),
-        Provider<PhotoPick>.value(value: widget.pickPhoto),
+        Provider<MediaPicker>.value(value: widget.mediaPicker),
         ChangeNotifierProvider<ThemeProvider>(
           create: (_) => ThemeProvider(initialMode: widget.initialThemeMode),
         ),
@@ -124,6 +132,13 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
         ChangeNotifierProvider<WhiteDeskProvider>(
           create: (_) => WhiteDeskProvider(
             whiteDeskRepository: _whiteDeskRepository,
+            account: _account,
+          )..load(),
+        ),
+        Provider<NotificationRepository>.value(value: _notificationRepository),
+        ChangeNotifierProvider<NotificationsProvider>(
+          create: (_) => NotificationsProvider(
+            notificationRepository: _notificationRepository,
             account: _account,
           )..load(),
         ),

@@ -16,21 +16,14 @@ public class AdminImagesController(ImageStore images) : ControllerBase
     [Consumes("application/octet-stream")]
     public async Task<ActionResult<UploadedImage>> Upload(CancellationToken ct)
     {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await Request.Body.ReadAsync(chunk, ct)) > 0)
+        var file = await Request.ReadFileAsync(ImageStore.MaxUploadBytes, ct);
+        if (file is null)
         {
-            if (buffer.Length + read > ImageStore.MaxUploadBytes)
-            {
-                return Problem("Görsel en fazla 10 MB olabilir.",
-                    statusCode: StatusCodes.Status413PayloadTooLarge);
-            }
-
-            buffer.Write(chunk, 0, read);
+            return Problem("Görsel en fazla 10 MB olabilir.",
+                statusCode: StatusCodes.Status413PayloadTooLarge);
         }
 
-        var url = await images.SaveAsync(buffer.ToArray());
+        var url = await images.SaveAsync(file);
         return url is null
             ? Problem("Dosya okunamadı. JPEG, PNG veya WebP görsel seçin.",
                 statusCode: StatusCodes.Status400BadRequest)

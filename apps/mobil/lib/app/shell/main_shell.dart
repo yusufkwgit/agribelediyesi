@@ -2,7 +2,6 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-
 /// Alt gezinme çubuğunu barındıran ana iskelet. Her sekme kendi gezinme
 /// geçmişini korur ([StatefulShellRoute.indexedStack]).
 class MainShell extends StatelessWidget {

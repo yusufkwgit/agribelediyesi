@@ -115,7 +115,6 @@ class _PharmacyFormPageState extends State<PharmacyFormPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(PanelRoutes.pharmacies),
       child: PanelScaffold(
         title: _isNew ? 'Yeni eczane' : 'Eczane düzenle',
         body: _isLoading

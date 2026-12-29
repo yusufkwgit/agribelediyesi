@@ -3,13 +3,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/panel_scaffold.dart';
 import '../../app/routes.dart';
 import '../../app/unsaved_changes_guard.dart';
 import 'request_repository.dart';
 
-/// Talebin bilgileri, fotoğrafı ve personelin yanıtı.
+/// Talebin bilgileri, dosyaları ve personelin yanıtı.
 class RequestDetailPage extends StatefulWidget {
   const RequestDetailPage({super.key, required this.requestId});
 
@@ -58,6 +59,15 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
     }
   }
 
+  /// Tarayıcının kendi oynatıcısında açılır; oynatamadığı biçimi indirir.
+  Future<void> _openVideo(String url) async {
+    final bool isOpened = await launchUrl(
+      ApiConfig.baseUrl.resolve(url),
+      mode: LaunchMode.externalApplication,
+    ).onError<Exception>((_, __) => false);
+    if (!isOpened && mounted) showMessage(context, 'Video açılamadı.');
+  }
+
   Future<void> _save() async {
     if (_isSaving || !_form.currentState!.validate()) return;
     setState(() {
@@ -89,7 +99,6 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(PanelRoutes.requests),
       child: PanelScaffold(
         title: item?.details.trackingCode ?? 'Talep',
         body: _loadError != null
@@ -125,10 +134,30 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               SelectableText(value, style: textTheme.bodyLarge),
               const SizedBox(height: AppSpacing.md),
             ],
-          if (item.hasPhoto) ...[
-            Text('Fotoğraf', style: textTheme.bodySmall),
+          if (item.photoIds.isNotEmpty) ...[
+            Text('Fotoğraflar', style: textTheme.bodySmall),
             const SizedBox(height: AppSpacing.xs),
-            _RequestPhoto(requestId: item.id),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final String photoId in item.photoIds)
+                  _RequestPhoto(requestId: item.id, photoId: photoId),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (item.videoUrl case final String videoUrl) ...[
+            Text('Video', style: textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => _openVideo(videoUrl),
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('Videoyu izle'),
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
           ],
           const Divider(),
@@ -193,9 +222,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
 
 /// Yetkiyle indirilen fotoğraf; dokununca büyür.
 class _RequestPhoto extends StatefulWidget {
-  const _RequestPhoto({required this.requestId});
+  const _RequestPhoto({required this.requestId, required this.photoId});
 
   final String requestId;
+  final String photoId;
 
   @override
   State<_RequestPhoto> createState() => _RequestPhotoState();
@@ -204,8 +234,9 @@ class _RequestPhoto extends StatefulWidget {
 class _RequestPhotoState extends State<_RequestPhoto> {
   late Future<Uint8List> _photo = _fetch();
 
-  Future<Uint8List> _fetch() =>
-      context.read<RequestRepository>().fetchPhoto(widget.requestId);
+  Future<Uint8List> _fetch() => context
+      .read<RequestRepository>()
+      .fetchPhoto(widget.requestId, widget.photoId);
 
   void _enlarge(Uint8List bytes) => showDialog<void>(
         context: context,
@@ -237,25 +268,22 @@ class _RequestPhotoState extends State<_RequestPhoto> {
             );
           }
           if (bytes == null) {
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.xl),
+            return const SizedBox.square(
+              dimension: 200,
               child: Center(child: CircularProgressIndicator()),
             );
           }
-          return Align(
-            alignment: Alignment.centerLeft,
-            child: Tooltip(
-              message: 'Büyüt',
-              child: InkWell(
-                onTap: () => _enlarge(bytes),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  child: Image.memory(
-                    bytes,
-                    height: 280,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Talep fotoğrafı',
-                  ),
+          return Tooltip(
+            message: 'Büyüt',
+            child: InkWell(
+              onTap: () => _enlarge(bytes),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: Image.memory(
+                  bytes,
+                  height: 200,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Talep fotoğrafı',
                 ),
               ),
             ),

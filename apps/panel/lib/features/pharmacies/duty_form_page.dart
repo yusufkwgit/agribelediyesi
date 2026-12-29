@@ -157,7 +157,6 @@ class _DutyFormPageState extends State<DutyFormPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(PanelRoutes.duties),
       child: PanelScaffold(
         title: date == null
             ? 'Nöbet'

@@ -26,9 +26,16 @@ enum _StatusFilter {
 }
 
 class ContentListPage extends StatefulWidget {
-  const ContentListPage({super.key, required this.type});
+  const ContentListPage({
+    super.key,
+    required this.type,
+    this.onlyDrafts = false,
+  });
 
   final ContentType type;
+
+  /// Liste taslak filtresiyle açılır.
+  final bool onlyDrafts;
 
   @override
   State<ContentListPage> createState() => _ContentListPageState();
@@ -41,7 +48,8 @@ class _ContentListPageState extends State<ContentListPage> {
   List<AdminContent>? _items;
   String? _error;
   String _query = '';
-  _StatusFilter _filter = _StatusFilter.all;
+  late _StatusFilter _filter =
+      widget.onlyDrafts ? _StatusFilter.draft : _StatusFilter.all;
 
   @override
   void initState() {

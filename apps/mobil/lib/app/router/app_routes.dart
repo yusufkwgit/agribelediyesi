@@ -15,6 +15,7 @@ abstract final class AppRoutes {
   static const String changePassword = '$profile/sifre-degistir';
   static const String deleteAccount = '$profile/hesabi-sil';
   static const String privacyNotice = '$profile/kvkk';
+  static const String notificationPreferences = '$profile/bildirim-tercihleri';
 
   // Modül sayfaları
   static const String news = '/haberler';

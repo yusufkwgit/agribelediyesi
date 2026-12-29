@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +9,7 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../shared/providers/theme_provider.dart';
-import '../providers/home_provider.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 
 /// Logo, kurum adı, koyu mod ve bildirim butonlarından oluşan kurumsal üst
 /// çubuk.
@@ -75,13 +77,44 @@ class _ThemeButton extends StatelessWidget {
   }
 }
 
-class _NotificationButton extends StatelessWidget {
+/// Uygulama açıkken okunmamış sayısını düzenli olarak yeniler.
+class _NotificationButton extends StatefulWidget {
   const _NotificationButton();
 
   @override
+  State<_NotificationButton> createState() => _NotificationButtonState();
+}
+
+class _NotificationButtonState extends State<_NotificationButton> {
+  static const Duration _refreshInterval = Duration(minutes: 1);
+
+  late final Timer _timer;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    _timer = Timer.periodic(_refreshInterval, (_) {
+      // Arka planda boşuna istek gönderilmez.
+      final AppLifecycleState? state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) _refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refresh() => context.read<NotificationsProvider>().load();
+
+  @override
   Widget build(BuildContext context) {
-    final int count = context.select<HomeProvider, int>(
-      (provider) => provider.unreadNotificationCount,
+    final int count = context.select<NotificationsProvider, int>(
+      (provider) => provider.unreadCount,
     );
 
     return Stack(
@@ -113,7 +146,7 @@ class _NotificationButton extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '$count',
+                  count > 99 ? '99+' : '$count',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: AppColors.white,
                   ),

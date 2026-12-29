@@ -65,6 +65,12 @@ void main() {
     ) async {
       await pumpApp(tester);
       await tapNav(tester, 'Profil');
+      await tester.scrollUntilVisible(
+        find.text('Koyu Tema'),
+        200,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Koyu Tema'), findsOneWidget);
 
       BuildContext pageContext() => tester.element(find.text('Koyu Tema'));

@@ -11,7 +11,11 @@ import 'request_repository.dart';
 
 /// Vatandaş talepleri; filtre ve arama sunucuda yapılır.
 class RequestListPage extends StatefulWidget {
-  const RequestListPage({super.key});
+  const RequestListPage({super.key, this.initialFilter});
+
+  /// Bir [RequestStatus] adı veya [PanelRoutes.overdueFilter]; tanınmayan
+  /// değer yok sayılır.
+  final String? initialFilter;
 
   @override
   State<RequestListPage> createState() => _RequestListPageState();
@@ -25,7 +29,9 @@ class _RequestListPageState extends State<RequestListPage> {
   List<RequestSummary>? _items;
   int _total = 0;
   String? _error;
-  RequestStatus? _status;
+  late RequestStatus? _status =
+      RequestStatus.values.asNameMap()[widget.initialFilter];
+  late bool _isOverdue = widget.initialFilter == PanelRoutes.overdueFilter;
   String _search = '';
   Timer? _searchTimer;
 
@@ -53,6 +59,7 @@ class _RequestListPageState extends State<RequestListPage> {
     try {
       final RequestPage page = await _repository.fetchPage(
         status: _status,
+        isOverdue: _isOverdue,
         search: _search,
         skip: previous.length,
       );
@@ -72,9 +79,10 @@ class _RequestListPageState extends State<RequestListPage> {
     }
   }
 
-  void _filter(RequestStatus? status) {
+  void _filter({RequestStatus? status, bool isOverdue = false}) {
     setState(() {
       _status = status;
+      _isOverdue = isOverdue;
       _items = null;
     });
     _load();
@@ -132,9 +140,14 @@ class _RequestListPageState extends State<RequestListPage> {
                 ])
                   ChoiceChip(
                     label: Text(status?.label ?? 'Tümü'),
-                    selected: status == _status,
-                    onSelected: (_) => _filter(status),
+                    selected: !_isOverdue && status == _status,
+                    onSelected: (_) => _filter(status: status),
                   ),
+                ChoiceChip(
+                  label: const Text('Geciken'),
+                  selected: _isOverdue,
+                  onSelected: (_) => _filter(isOverdue: true),
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -147,7 +160,7 @@ class _RequestListPageState extends State<RequestListPage> {
               )
             else if (items.isEmpty)
               StatusMessage(
-                text: _status == null && _search.isEmpty
+                text: _status == null && !_isOverdue && _search.isEmpty
                     ? 'Henüz talep yok.'
                     : 'Aramanıza uygun talep bulunamadı.',
               )
@@ -228,15 +241,15 @@ class _RequestRow extends StatelessWidget {
               ],
             ),
           ),
-          if (item.hasPhoto)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: Icon(
-                Icons.photo_outlined,
-                size: 20,
-                semanticLabel: 'Fotoğraflı',
+          for (final (bool isShown, IconData icon, String label) in [
+            (item.hasPhoto, Icons.photo_outlined, 'Fotoğraflı'),
+            (item.hasVideo, Icons.videocam_outlined, 'Videolu'),
+          ])
+            if (isShown)
+              Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.sm),
+                child: Icon(icon, size: 20, semanticLabel: label),
               ),
-            ),
           const Icon(Icons.chevron_right),
         ],
       ),

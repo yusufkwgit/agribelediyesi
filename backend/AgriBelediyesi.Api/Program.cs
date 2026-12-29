@@ -3,10 +3,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using AgriBelediyesi.Api.Features.Citizens;
 using AgriBelediyesi.Api.Features.Email;
 using AgriBelediyesi.Api.Features.Images;
+using AgriBelediyesi.Api.Features.Notifications;
+using AgriBelediyesi.Api.Features.Pharmacies;
 using AgriBelediyesi.Api.Features.Requests;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -44,11 +47,23 @@ builder.Services.AddOptions<JwtOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditLogger>();
+builder.Services.AddOptions<AuditLogOptions>()
+    .BindConfiguration(AuditLogOptions.Section)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddHostedService<AuditLogCleaner>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<NotificationFeed>();
+builder.Services.AddScoped<DutyImporter>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AccountCodes>();
 builder.Services.AddEmail(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<ContentImages>();
+builder.Services.AddSingleton<RequestFiles>();
+builder.Services.AddSingleton<VideoLinks>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)

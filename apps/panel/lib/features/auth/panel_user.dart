@@ -53,4 +53,6 @@ class PanelUser {
       roles.contains(PanelRole.admin) || roles.contains(PanelRole.whiteDesk);
 
   bool get canManageUsers => roles.contains(PanelRole.admin);
+
+  bool get canViewAuditLogs => roles.contains(PanelRole.admin);
 }

@@ -18,6 +18,10 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
   final WhiteDeskRepository _whiteDeskRepository;
   final AccountSession _account;
   final Map<String, CitizenRequest> _byCode = {};
+
+  /// "Taleplerim" listesindeki kodlar. Giriş yapan kişinin yalnızca koduyla
+  /// sorguladığı talep [_byCode] içinde durur ama listelenmez.
+  final Set<String> _listed = {};
   String? _email;
 
   /// Hesap değişince artar; önceki hesaptan geç gelen yanıtlar atılır.
@@ -28,18 +32,22 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
     _email = _account.user?.email;
     _generation++;
     _byCode.clear();
+    _listed.clear();
     load();
   }
 
   /// En yeni talep önce gelir.
-  List<CitizenRequest> get requests => _byCode.values.toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  List<CitizenRequest> get requests => [
+        for (final String code in _listed) _byCode[code]!,
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   CitizenRequest? findByCode(String code) => _byCode[code];
 
   /// Talebin güncel hâlini sorgular; başarısızlıkta [ApiException] atar.
-  Future<CitizenRequest> track(String code) async =>
-      _keep(await _whiteDeskRepository.track(code));
+  Future<CitizenRequest> track(String code) async => _keep(
+        await _whiteDeskRepository.track(code),
+        isListed: _account.status != AccountStatus.signedIn,
+      );
 
   /// Listedeki talebi tazeler; başarısızlıkta [ApiException] atar. Hesaptan
   /// çıkılınca listeden kalkan talep geri eklenmez.
@@ -52,9 +60,10 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
 
   /// Talebi gönderir; başarısızlıkta [ApiException] atar.
   Future<CitizenRequest> submit(NewRequest request) async =>
-      _keep(await _whiteDeskRepository.submit(request));
+      _keep(await _whiteDeskRepository.submit(request), isListed: true);
 
-  CitizenRequest _keep(CitizenRequest request) {
+  CitizenRequest _keep(CitizenRequest request, {bool isListed = false}) {
+    if (isListed) _listed.add(request.trackingCode);
     _byCode[request.trackingCode] = request;
     notifyListeners();
     return request;
@@ -69,9 +78,13 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
     final List<CitizenRequest> items =
         await _whiteDeskRepository.fetchRequests();
     if (generation != _generation) return items;
+    // Koduyla açılmış talebin sayfası, liste yenilenince boşalmasın.
     _byCode
-      ..clear()
+      ..removeWhere((code, _) => _listed.contains(code))
       ..addAll({for (final item in items) item.trackingCode: item});
+    _listed
+      ..clear()
+      ..addAll([for (final item in items) item.trackingCode]);
     return items;
   }
 

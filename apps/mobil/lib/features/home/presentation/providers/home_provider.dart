@@ -35,9 +35,6 @@ class HomeProvider extends ChangeNotifier {
 
   List<HomeShortcut> get eServices => HomeContent.eServices;
 
-  /// Bildirim sistemi bu aşamada yok; tasarımdaki rozet için örnek değer.
-  int get unreadNotificationCount => 3;
-
   Future<void> load() => Future.wait([loadAnnouncements(), loadLatestNews()]);
 
   Future<void> loadLatestNews() async {

@@ -1,4 +1,5 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,7 @@ namespace AgriBelediyesi.Api.Features.ApplicationGuides;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/application-guides")]
-public class AdminApplicationGuidesController(AppDbContext db, TimeProvider clock) : ControllerBase
+public class AdminApplicationGuidesController(AppDbContext db, AuditLogger audit, TimeProvider clock) : ControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminApplicationGuide>> List(CancellationToken ct) =>
@@ -30,6 +31,7 @@ public class AdminApplicationGuidesController(AppDbContext db, TimeProvider cloc
         var guide = new ApplicationGuide { Title = "" };
         Apply(guide, request);
         db.ApplicationGuides.Add(guide);
+        audit.AddCreated(AuditModule.ApplicationGuides, guide.Id, guide.Title, guide.IsPublished);
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = guide.Id }, (await Get(guide.Id)).Value);
     }
@@ -39,7 +41,9 @@ public class AdminApplicationGuidesController(AppDbContext db, TimeProvider cloc
     {
         var guide = await db.ApplicationGuides.Include(g => g.Sections).SingleOrDefaultAsync(g => g.Id == id);
         if (guide is null) return NotFound();
+        var wasPublished = guide.IsPublished;
         Apply(guide, request);
+        audit.AddUpdated(AuditModule.ApplicationGuides, guide.Id, guide.Title, wasPublished, guide.IsPublished);
         await db.SaveChangesAsync();
         return await Get(id);
     }
@@ -50,6 +54,7 @@ public class AdminApplicationGuidesController(AppDbContext db, TimeProvider cloc
         var guide = await db.ApplicationGuides.FindAsync(id);
         if (guide is null) return NotFound();
         db.ApplicationGuides.Remove(guide);
+        audit.Add(AuditAction.Deleted, AuditModule.ApplicationGuides, guide.Id, guide.Title);
         await db.SaveChangesAsync();
         return NoContent();
     }

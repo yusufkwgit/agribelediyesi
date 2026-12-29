@@ -26,9 +26,57 @@ tutulur ve Git'e girmez. Canlıda `Uploads:Path` ile uygulama klasörünün dı�
 yer verin (yeni sürüm yüklenirken silinmesin) ve bu klasörü veritabanıyla birlikte
 yedekleyin.
 
-Beyaz Masa fotoğrafları herkese açık sunulmaz; aynı yerdeki `uploads-ozel` klasöründe
+Beyaz Masa fotoğraf ve videoları herkese açık sunulmaz; aynı yerdeki `uploads-ozel` klasöründe
 (`Uploads:Path` değerinin sonuna `-ozel` eklenir) durur. Kişisel veri içerebilen bu
 klasörü web sunucusundan yayımlamayın, yedeğini de erişimi sınırlı bir yerde tutun.
+
+Bir talebe en fazla 5 fotoğraf (her biri 10 MB) ve 1 video (100 MB) eklenir. Videolar
+yeniden kodlanmaz; çekim konumu dosyada kalabilir. Diskte 2 GB'tan az yer kalırsa video
+kabul edilmez. Canlıda API'nin önündeki sunucu 160 MB'lık isteğe izin vermelidir: IIS'te
+`maxAllowedContentLength` (varsayılanı 30 MB), nginx'te `client_max_body_size`.
+
+## İşlem kayıtları
+
+Personelin panelde yaptığı ekleme, düzenleme, yayımlama ve silmeler, kullanıcı ve
+yetki değişiklikleri, girişler ve açılan Beyaz Masa talepleri `AuditLogs` tablosuna
+yazılır. Yalnızca yönetici görür; panelden veya API'den değiştirilemez ve silinemez.
+Şifre, vatandaşın telefonu ve talep metni yazılmaz. Aynı talebin aynı kişi tarafından
+10 dakika içinde yeniden açılması ayrıca kaydedilmez.
+
+24 aydan eski kayıtlar API açılınca ve günde bir kez kendiliğinden silinir; geri
+alınamaz. Süre `AuditLogs:RetentionMonths` ayarıyla değişir (en az 1). Kesin süreyi
+belediyenin KVKK sorumlusu belirlemelidir.
+
+Panele yazan yeni bir uç eklenirse `AuditLogger` ile kaydedilmelidir.
+
+## Bildirimler
+
+Bildirimler şimdilik yalnızca uygulamanın içinde görünür; telefona anlık bildirim
+(FCM) gönderilmez.
+
+- Haber, duyuru veya ihale **ilk kez** yayımlanınca herkese bir bildirim oluşur.
+  Düzenlenen veya yeniden yayımlanan içerik tekrar bildirilmez; yayından kalkan
+  içeriğin bildirimi listeden düşer.
+- Beyaz Masa bildirimleri yalnızca talebi hesabıyla gönderen vatandaşa gider.
+  Yanıtın metni bildirime yazılmaz.
+- Vatandaş son 30 günün bildirimlerini görür. Okundu bilgisi ve tercihler hesapta,
+  girişsiz kullanımda cihazda tutulur.
+- Panelden Yönetici ve Basın rolleri herkese bildirim gönderebilir; gönderim
+  işlem kayıtlarına yazılır ve geri alınamaz.
+
+Bütün bildirimler `NotificationService` üzerinden oluşur; FCM eklenirse
+`Notifications` tablosuna yazılan yeni satırları gönderen bir servis yeterlidir.
+
+## Aylık nöbet tablosu (Excel)
+
+Panelde Eczaneler → **Excel'den yükle**. Boş şablon aynı sayfadan indirilir; her satır
+bir gün ve o günün nöbetçi bir eczanesidir.
+
+- Dosya önce önizlenir. Tek bir satırda bile hata varsa hiçbir şey kaydedilmez.
+- Kayıtlı olmayan eczane tablodaki ilçe, telefon ve adresle eklenir. Kayıtlı eczanenin
+  farklı yazılan telefonu veya adresi güncellenir.
+- Tablodaki günlerin önceki nöbeti değişir, tabloda olmayan günlere dokunulmaz.
+- Saat yazılmazsa nöbet 18:00 – 08:00, pazar günü 08:00 – 08:00 sayılır.
 
 ## Vatandaş hesabı ve e-posta
 
@@ -74,11 +122,24 @@ API canlıda migration çalıştırmaz. Sıra önemlidir:
    `sqlcmd -S <sunucu> -d <veritabanı> -I -b -f 65001 -i backend/seed/basvuru-rehberi.sql`
    Rehberler taslak gelir. İlgili müdürlük panelden kontrol edip yayınlamalıdır;
    özellikle bakılacak yerler dosyanın başında yazar.
-6. Yeni API sürümünü başlatın. Hiç yönetici yoksa ilk yönetici `Admin:Email` ve
+6. Sitedeki haber ve duyuruları taslak olarak ekleyin:
+   `powershell -ExecutionPolicy Bypass -File backend/seed/site-icerigi.ps1 -Server <sunucu> -Database <veritabanı> -Uploads <uploads klasörü>`
+   Görselleri siteden indirir; kullanım izni belediyeden alınmalıdır. Tekrar
+   çalıştırmak çift kayıt oluşturmaz, panelden silinmiş olanı geri getirir.
+7. Yeni API sürümünü başlatın. Hiç yönetici yoksa ilk yönetici `Admin:Email` ve
    `Admin:Password` ayarlarından bu açılışta oluşur; sonra bu ayarları kaldırın.
 
 `-f 65001` Türkçe karakterler, `-I` filtreli indeksler, `-b` ise hatada durmak için
 gereklidir.
+
+### Sunum için örnek veri
+
+`backend/seed/ornek-veri.sql` otobüs hattı, nöbetçi eczane, etkinlik ve vefat ilanı
+ekranlarına adında "ÖRNEK" yazan, yayında kayıtlar ekler. Canlıda çalıştırılmaz.
+Eczaneler gerçektir ama nöbetleri uydurmadır; bu liste halka gösterilmemelidir.
+Vefat ilanları üç günde listeden düştüğünden sunum sabahı önce
+`ornek-veri-sil.sql`, sonra `ornek-veri.sql` çalıştırın. Sunumdan sonra
+`ornek-veri-sil.sql` hepsini siler.
 
 ## Uygulamaları çalıştırma
 
@@ -87,6 +148,8 @@ gereklidir.
 - Panel (web): `apps/panel` içinde `flutter run -d chrome --web-port 5500`.
   Port sabittir; API yalnızca `Cors:Origins` listesindeki adreslere izin verir.
 - Mobil: `apps/mobil` içinde `flutter run`. Emülatör API'yi kendiliğinden bulur.
+- Mobil (Chrome): `apps/mobil` içinde `flutter run -d chrome --web-port 5501`. Başka
+  portta API isteği CORS nedeniyle engellenir ve içerik gelmez.
 - USB ile bağlı telefon: önce `adb reverse tcp:5099 tcp:5099`, sonra
   `flutter run --dart-define=API_URL=http://localhost:5099`.
 

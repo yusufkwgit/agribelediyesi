@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ namespace AgriBelediyesi.Api.Features.Pharmacies;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/pharmacies")]
-public class AdminPharmaciesController(AppDbContext db, TimeProvider clock) : ControllerBase
+public class AdminPharmaciesController(AppDbContext db, AuditLogger audit, TimeProvider clock) : ControllerBase
 {
     private static readonly Expression<Func<Pharmacy, AdminPharmacy>> Projection =
         p => new AdminPharmacy(p.Id, p.Name, p.District, p.Phone, p.Address);
@@ -33,6 +34,7 @@ public class AdminPharmaciesController(AppDbContext db, TimeProvider clock) : Co
         var item = new Pharmacy { Name = "", Phone = "", Address = "" };
         Apply(item, request);
         db.Pharmacies.Add(item);
+        audit.Add(AuditAction.Created, AuditModule.Pharmacies, item.Id, item.Name);
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = item.Id }, ToResponse(item));
     }
@@ -43,6 +45,7 @@ public class AdminPharmaciesController(AppDbContext db, TimeProvider clock) : Co
         var item = await db.Pharmacies.FindAsync(id);
         if (item is null) return NotFound();
         Apply(item, request);
+        audit.Add(AuditAction.Updated, AuditModule.Pharmacies, item.Id, item.Name);
         await db.SaveChangesAsync();
         return ToResponse(item);
     }
@@ -65,6 +68,7 @@ public class AdminPharmaciesController(AppDbContext db, TimeProvider clock) : Co
         }
 
         db.Pharmacies.Remove(item);
+        audit.Add(AuditAction.Deleted, AuditModule.Pharmacies, item.Id, item.Name);
         await db.SaveChangesAsync();
         return NoContent();
     }

@@ -1,6 +1,8 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using AgriBelediyesi.Api.Features.Images;
+using AgriBelediyesi.Api.Features.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +13,9 @@ namespace AgriBelediyesi.Api.Features.News;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/news")]
-public class AdminNewsController(AppDbContext db, ContentImages images, TimeProvider clock) : ControllerBase
+public class AdminNewsController(
+    AppDbContext db, ContentImages images, AuditLogger audit, NotificationService notifications, TimeProvider clock)
+    : ControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminNewsListItem>> List(CancellationToken ct) =>
@@ -40,6 +44,8 @@ public class AdminNewsController(AppDbContext db, ContentImages images, TimeProv
         };
         Apply(item, request);
         db.News.Add(item);
+        audit.AddCreated(AuditModule.News, item.Id, item.Title, item.IsPublished);
+        notifications.AddIfFirstPublished(item, null);
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = item.Id }, ToDetail(item));
     }
@@ -51,7 +57,10 @@ public class AdminNewsController(AppDbContext db, ContentImages images, TimeProv
         if (item is null) return NotFound();
         if (!images.Validate(request.ImageUrl, ModelState)) return ValidationProblem(ModelState);
         var oldImage = item.ImageUrl;
+        var (wasPublished, firstPublishedAt) = (item.IsPublished, item.PublishedAt);
         Apply(item, request);
+        audit.AddUpdated(AuditModule.News, item.Id, item.Title, wasPublished, item.IsPublished);
+        notifications.AddIfFirstPublished(item, firstPublishedAt);
         await db.SaveChangesAsync();
         await images.DeleteIfUnusedAsync(oldImage);
         return ToDetail(item);
@@ -63,6 +72,7 @@ public class AdminNewsController(AppDbContext db, ContentImages images, TimeProv
         var item = await db.News.FindAsync(id);
         if (item is null) return NotFound();
         db.News.Remove(item);
+        audit.Add(AuditAction.Deleted, AuditModule.News, item.Id, item.Title);
         await db.SaveChangesAsync();
         await images.DeleteIfUnusedAsync(item.ImageUrl);
         return NoContent();

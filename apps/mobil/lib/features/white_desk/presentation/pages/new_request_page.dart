@@ -11,8 +11,10 @@ import '../../../account/data/account_session.dart';
 import '../../../city_guide/data/models/city_guide.dart';
 import '../../../city_guide/data/models/city_place.dart';
 import '../../../city_guide/data/repositories/city_guide_repository.dart';
+import '../../data/media_picker.dart';
+import '../../data/repositories/white_desk_repository.dart';
 import '../providers/white_desk_provider.dart';
-import '../widgets/photo_field.dart';
+import '../widgets/media_fields.dart';
 
 /// Yeni talep formu.
 class NewRequestPage extends StatefulWidget {
@@ -40,7 +42,8 @@ class _NewRequestPageState extends State<NewRequestPage> {
   List<String> _neighborhoods = const [_otherNeighborhood];
   RequestCategory? _category;
   String? _neighborhood;
-  Uint8List? _photo;
+  List<Uint8List> _photos = const [];
+  RequestVideo? _video;
   bool _isSubmitting = false;
 
   @override
@@ -91,7 +94,8 @@ class _NewRequestPageState extends State<NewRequestPage> {
           description: _description.text.trim(),
           fullName: _fullName.text.trim(),
           phone: _phone.text.replaceAll(_nonDigits, ''),
-          photo: _photo,
+          photos: _photos,
+          video: _video,
         ),
       );
       if (!mounted) return;
@@ -195,10 +199,22 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 ),
               ),
               _Field(
-                label: 'Fotoğraf (isteğe bağlı)',
-                child: PhotoField(
-                  photo: _photo,
-                  onChanged: (value) => setState(() => _photo = value),
+                label: 'Fotoğraf (isteğe bağlı, en fazla '
+                    '${MediaPicker.maxPhotos})',
+                child: PhotosField(
+                  photos: _photos,
+                  onChanged: _isSubmitting
+                      ? null
+                      : (value) => setState(() => _photos = value),
+                ),
+              ),
+              _Field(
+                label: 'Video (isteğe bağlı)',
+                child: VideoField(
+                  video: _video,
+                  onChanged: _isSubmitting
+                      ? null
+                      : (value) => setState(() => _video = value),
                 ),
               ),
               _Field(
@@ -225,11 +241,21 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 ),
               ),
               Text(
-                'Bilgileriniz ve fotoğrafınız yalnızca talebinizle ilgilenen '
-                'belediye personeline gösterilir.',
+                'Bilgileriniz, fotoğraf ve videonuz yalnızca talebinizle '
+                'ilgilenen belediye personeline gösterilir. Video, çekildiği '
+                'yerin konumunu içerebilir.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.lg),
+              if (_isSubmitting && _video != null) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'Video yükleniyor. Bağlantınıza göre birkaç dakika '
+                  'sürebilir, uygulamayı kapatmayın.',
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               FilledButton(
                 onPressed: _isSubmitting ? null : _submit,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),

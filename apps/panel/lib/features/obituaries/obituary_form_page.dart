@@ -158,7 +158,6 @@ class _ObituaryFormPageState extends State<ObituaryFormPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(PanelRoutes.obituaries),
       child: PanelScaffold(
         title: _isNew ? 'Yeni vefat ilanı' : 'Vefat ilanı düzenle',
         body: _isLoading

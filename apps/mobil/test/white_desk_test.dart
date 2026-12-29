@@ -5,7 +5,7 @@ import 'package:agri_belediyesi/app/app.dart';
 import 'package:agri_belediyesi/features/city_guide/data/models/city_guide.dart';
 import 'package:agri_belediyesi/features/city_guide/data/models/city_place.dart';
 import 'package:agri_belediyesi/features/city_guide/data/repositories/city_guide_repository.dart';
-import 'package:agri_belediyesi/features/white_desk/data/photo_picker.dart';
+import 'package:agri_belediyesi/features/white_desk/data/media_picker.dart';
 import 'package:agri_belediyesi/features/white_desk/data/repositories/white_desk_repository.dart';
 import 'package:agri_belediyesi/features/white_desk/presentation/widgets/request_tile.dart';
 import 'package:agri_ortak/agri_ortak.dart';
@@ -31,7 +31,7 @@ class _FakeApi extends ApiClient {
   _FakeApi() : super(baseUrl: Uri.parse('http://api.test'));
 
   final Map<String, Map<String, dynamic>> requests = {};
-  final List<Map<String, dynamic>> submitted = [];
+  final List<FormBody> submitted = [];
   bool isOffline = false;
 
   void add(String code, {String status = 'alindi', String? reply}) =>
@@ -56,7 +56,7 @@ class _FakeApi extends ApiClient {
   }) async {
     if (isOffline) throw const ApiException('Sunucuya ulaşılamadı.');
     if (method == 'POST') {
-      submitted.add(body! as Map<String, dynamic>);
+      submitted.add(body! as FormBody);
       add('BM-AAAAA-22222');
       return requests['BM-AAAAA-22222'];
     }
@@ -68,10 +68,39 @@ class _FakeApi extends ApiClient {
   }
 }
 
+/// Sıradaki seçimleri verir; `null` ise cihaz hata verir.
+class _FakePicker extends MediaPicker {
+  _FakePicker({this.photos, this.video});
+
+  final List<List<Uint8List>>? photos;
+  final XFile? video;
+  final List<(ImageSource, int)> asked = [];
+
+  @override
+  Future<List<Uint8List>> pickPhotos(
+    ImageSource source, {
+    required int limit,
+  }) async {
+    asked.add((source, limit));
+    return (photos ?? (throw Exception('izin yok'))).removeAt(0);
+  }
+
+  @override
+  Future<XFile?> pickVideo(ImageSource source) async =>
+      video ?? (throw Exception('izin yok'));
+}
+
+class _HugeVideo extends XFile {
+  _HugeVideo() : super('buyuk.mp4');
+
+  @override
+  Future<int> length() async => MediaPicker.maxVideoBytes + 1;
+}
+
 Future<void> openTab(
   WidgetTester tester, {
   WhiteDeskRepository? repository,
-  PhotoPick? pickPhoto,
+  MediaPicker? picker,
 }) async {
   tester.view.physicalSize = const Size(1080, 4200);
   tester.view.devicePixelRatio = 3;
@@ -80,7 +109,7 @@ Future<void> openTab(
     AgriBelediyesiApp(
       cityGuideRepository: _SinglePlaceRepository(),
       whiteDeskRepository: repository,
-      pickPhoto: pickPhoto ?? (_) async => null,
+      mediaPicker: picker ?? _FakePicker(),
     ),
   );
   await tester.pumpAndSettle();
@@ -161,31 +190,46 @@ void main() {
     tester,
   ) async {
     final _FakeApi api = _FakeApi();
-    final List<ImageSource> sources = [];
+    final Uint8List video = Uint8List.fromList([1, 2, 3]);
+    final _FakePicker picker = _FakePicker(
+      photos: [
+        [_photo, _photo],
+        [_photo],
+      ],
+      video: XFile.fromData(video),
+    );
     await openTab(
       tester,
       repository: ApiWhiteDeskRepository(api),
-      pickPhoto: (source) async {
-        sources.add(source);
-        return _photo;
-      },
+      picker: picker,
     );
     await fillForm(tester);
     await tapText(tester, 'Galeri');
-    await tapText(tester, 'Fotoğrafı kaldır');
+    await tester.tap(find.byTooltip('1. fotoğrafı kaldır'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Kamera');
-    expect(sources, [ImageSource.gallery, ImageSource.camera]);
+    expect(picker.asked, [(ImageSource.gallery, 5), (ImageSource.camera, 4)]);
+    await tapText(tester, 'Video çek');
+    await tester.tap(find.byTooltip('Videoyu kaldır'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Video seç');
+    expect(find.text('Video eklendi'), findsOneWidget);
     await tapText(tester, 'Talebi Gönder');
 
-    expect(api.submitted.single, {
+    final FormBody form = api.submitted.single;
+    expect(form.fields, {
       'category': 'cleaning',
       'neighborhood': 'Örnek Mahallesi',
       'locationNote': '',
       'description': 'Çöp konteyneri dolu.',
       'fullName': '',
       'phone': '05000000001',
-      'photo': base64Encode(_photo),
     });
+    expect(
+      [for (final file in form.files) (file.field, file.length)],
+      [('photos', _photo.length), ('photos', _photo.length), ('video', 3)],
+    );
+    expect(await form.files.last.openRead().expand((e) => e).toList(), video);
     expect(find.text('BM-AAAAA-22222'), findsOneWidget);
     expect(find.textContaining('Talebiniz alındı.'), findsOneWidget);
 
@@ -200,6 +244,32 @@ void main() {
     expect(find.byType(RequestTile), findsOneWidget);
   });
 
+  testWidgets('en fazla 5 fotoğraf eklenir, büyük video alınmaz', (
+    tester,
+  ) async {
+    final _FakePicker picker = _FakePicker(
+      photos: [
+        [_photo, _photo, _photo],
+        // Sınırı uygulamayan cihaz.
+        [_photo, _photo, _photo],
+      ],
+      video: _HugeVideo(),
+    );
+    await openTab(tester, picker: picker);
+    await tapText(tester, 'Yeni Talep Oluştur');
+    await tapText(tester, 'Galeri');
+    await tapText(tester, 'Galeri');
+    expect(picker.asked.last, (ImageSource.gallery, 2));
+    expect(find.byTooltip('5. fotoğrafı kaldır'), findsOneWidget);
+    expect(find.byTooltip('6. fotoğrafı kaldır'), findsNothing);
+    expect(find.textContaining('Fazlası alınmadı.'), findsOneWidget);
+    expect(find.text('Galeri'), findsNothing);
+
+    await tapText(tester, 'Video seç');
+    expect(find.textContaining('en fazla 100 MB'), findsOneWidget);
+    expect(find.text('Video eklendi'), findsNothing);
+  });
+
   testWidgets('gönderim başarısızsa form korunur', (tester) async {
     final _FakeApi api = _FakeApi();
     await openTab(tester, repository: ApiWhiteDeskRepository(api));
@@ -212,10 +282,12 @@ void main() {
   });
 
   testWidgets('kamera açılamazsa galeri önerilir', (tester) async {
-    await openTab(tester, pickPhoto: (_) async => throw Exception('izin yok'));
+    await openTab(tester, picker: _FakePicker());
     await tapText(tester, 'Yeni Talep Oluştur');
     await tapText(tester, 'Kamera');
     expect(find.textContaining('Kamera açılamadı.'), findsOneWidget);
+    await tapText(tester, 'Video seç');
+    expect(find.text('Video eklenemedi.'), findsOneWidget);
   });
 
   testWidgets('kodla sorgulanan talebin durumu kendiliğinden yenilenir', (

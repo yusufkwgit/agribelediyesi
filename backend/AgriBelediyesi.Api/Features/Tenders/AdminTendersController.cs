@@ -1,5 +1,7 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
+using AgriBelediyesi.Api.Features.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +12,9 @@ namespace AgriBelediyesi.Api.Features.Tenders;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/tenders")]
-public class AdminTendersController(AppDbContext db, TimeProvider clock) : ControllerBase
+public class AdminTendersController(
+    AppDbContext db, AuditLogger audit, NotificationService notifications, TimeProvider clock)
+    : ControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminTender>> List(CancellationToken ct)
@@ -34,6 +38,8 @@ public class AdminTendersController(AppDbContext db, TimeProvider clock) : Contr
         var item = new Tender { Title = "", OfficialUrl = "", CreatedAt = clock.GetUtcNow().UtcDateTime };
         Apply(item, request);
         db.Tenders.Add(item);
+        audit.AddCreated(AuditModule.Tenders, item.Id, item.Title, item.IsPublished);
+        notifications.AddIfFirstPublished(item, null);
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = item.Id }, ToResponse(item));
     }
@@ -43,7 +49,10 @@ public class AdminTendersController(AppDbContext db, TimeProvider clock) : Contr
     {
         var item = await db.Tenders.FindAsync(id);
         if (item is null) return NotFound();
+        var (wasPublished, firstPublishedAt) = (item.IsPublished, item.PublishedAt);
         Apply(item, request);
+        audit.AddUpdated(AuditModule.Tenders, item.Id, item.Title, wasPublished, item.IsPublished);
+        notifications.AddIfFirstPublished(item, firstPublishedAt);
         await db.SaveChangesAsync();
         return ToResponse(item);
     }
@@ -54,6 +63,7 @@ public class AdminTendersController(AppDbContext db, TimeProvider clock) : Contr
         var item = await db.Tenders.FindAsync(id);
         if (item is null) return NotFound();
         db.Tenders.Remove(item);
+        audit.Add(AuditAction.Deleted, AuditModule.Tenders, item.Id, item.Title);
         await db.SaveChangesAsync();
         return NoContent();
     }

@@ -6,11 +6,24 @@ import '../features/content/content_type.dart';
 
 /// Sayfa adresleri.
 abstract final class PanelRoutes {
+  static const String home = '/';
+
+  /// Listeleri belirli bir filtreyle açan adres parametresi.
+  static const String filterParam = 'durum';
+  static const String draftFilter = 'taslak';
+  static const String overdueFilter = 'geciken';
+
   static const String users = '/kullanicilar';
   static const String newUser = '$users/yeni';
   static String user(String id) => '$users/$id';
 
+  static const String auditLogs = '/islem-kayitlari';
+
+  static const String notifications = '/bildirimler';
+  static const String newNotification = '$notifications/yeni';
+
   static const String requests = '/beyaz-masa';
+  static String requestsWith(String filter) => '$requests?$filterParam=$filter';
   static String request(String id) => '$requests/$id';
 
   static const String obituaries = '/vefat-ilanlari';
@@ -20,6 +33,7 @@ abstract final class PanelRoutes {
   static const String duties = '/nobetci-eczaneler';
   static String duty(DateTime date) =>
       '$duties/gun/${DateFormatter.isoDate(date)}';
+  static const String dutyImport = '$duties/yukle';
   static const String pharmacies = '$duties/eczaneler';
   static const String newPharmacy = '$pharmacies/yeni';
   static String pharmacy(String id) => '$pharmacies/$id';
@@ -32,6 +46,8 @@ abstract final class PanelRoutes {
   static const String newApplicationGuide = '$applicationGuides/yeni';
   static String applicationGuide(String id) => '$applicationGuides/$id';
 
+  static String drafts(ContentType type) =>
+      '${type.route}?$filterParam=$draftFilter';
   static String newItem(ContentType type) => '${type.route}/yeni';
   static String item(ContentType type, String id) => '${type.route}/$id';
 }
@@ -39,8 +55,14 @@ abstract final class PanelRoutes {
 /// Menüdeki bölüm.
 typedef PanelSection = ({String route, String label, IconData icon});
 
-/// Kullanıcının görebildiği bölümler.
+/// Kullanıcının görebildiği bölümler; hiç yetkisi yoksa boştur.
 List<PanelSection> sectionsFor(PanelUser user) => [
+      if (user.canManageContent || user.canManageRequests)
+        (
+          route: PanelRoutes.home,
+          label: 'Ana Sayfa',
+          icon: Icons.dashboard_outlined,
+        ),
       if (user.canManageContent) ...[
         for (final ContentType type in ContentType.values)
           (route: type.route, label: type.plural, icon: type.icon),
@@ -64,6 +86,11 @@ List<PanelSection> sectionsFor(PanelUser user) => [
           label: 'Başvuru Rehberi',
           icon: Icons.menu_book_outlined,
         ),
+        (
+          route: PanelRoutes.notifications,
+          label: 'Bildirimler',
+          icon: Icons.notifications_outlined,
+        ),
       ],
       if (user.canManageRequests)
         (
@@ -76,5 +103,11 @@ List<PanelSection> sectionsFor(PanelUser user) => [
           route: PanelRoutes.users,
           label: 'Kullanıcılar',
           icon: Icons.group_outlined,
+        ),
+      if (user.canViewAuditLogs)
+        (
+          route: PanelRoutes.auditLogs,
+          label: 'İşlem Kayıtları',
+          icon: Icons.history,
         ),
     ];

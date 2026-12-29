@@ -76,13 +76,21 @@ class _DutyListPageState extends State<DutyListPage> {
         onRefresh: _load,
         child: PanelList(
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () => context.go(PanelRoutes.pharmacies),
-                icon: const Icon(Icons.local_pharmacy_outlined),
-                label: const Text('Eczane kayıtları'),
-              ),
+            Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.md,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => context.go(PanelRoutes.dutyImport),
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: const Text("Excel'den yükle"),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => context.go(PanelRoutes.pharmacies),
+                  icon: const Icon(Icons.local_pharmacy_outlined),
+                  label: const Text('Eczane kayıtları'),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.md),
             if (_error != null)
@@ -94,7 +102,8 @@ class _DutyListPageState extends State<DutyListPage> {
               )
             else if (_names.isEmpty)
               const StatusMessage(
-                text: 'Nöbet girmek için önce eczaneleri kaydedin.',
+                text: "Aylık nöbet tablosunu Excel'den yükleyin veya önce "
+                    'eczaneleri kaydedin.',
               )
             else
               for (final DateTime date in _dates)

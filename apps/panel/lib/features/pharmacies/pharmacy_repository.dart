@@ -15,6 +15,25 @@ typedef DutyDay = ({
   Set<String> pharmacyIds,
 });
 
+/// Excel'den okunan bir gün. [isReplaced] ise kayıtlı nöbetin yerine geçer.
+typedef DutyImportDay = ({
+  DateTime date,
+  String hours,
+  List<String> pharmacies,
+  bool isReplaced,
+});
+
+/// Aylık tablonun önizlemesi veya kaydedilmiş hâli. Hata varsa yalnızca
+/// [errors] doludur.
+typedef DutyImport = ({
+  DateTime? month,
+  List<DutyImportDay> days,
+  List<DateTime> missingDates,
+  List<Pharmacy> createdPharmacies,
+  List<Pharmacy> updatedPharmacies,
+  List<String> errors,
+});
+
 /// Eczane kayıtları ve nöbet takvimi. Bir kayıt değişince dinleyicilere haber
 /// verir.
 class PharmacyRepository extends ChangeNotifier {
@@ -87,6 +106,54 @@ class PharmacyRepository extends ChangeNotifier {
     );
     notifyListeners();
   }
+
+  /// Doldurulacak boş Excel tablosu.
+  Future<Uint8List> fetchTemplate() =>
+      _session.fetchBytes('$_days/import-template');
+
+  /// Tablonun neyi değiştireceğini kaydetmeden döndürür.
+  Future<DutyImport> previewSheet(Uint8List bytes) =>
+      _import(bytes, isSaved: false);
+
+  Future<DutyImport> saveSheet(Uint8List bytes) async {
+    final DutyImport result = await _import(bytes, isSaved: true);
+    notifyListeners();
+    return result;
+  }
+
+  Future<DutyImport> _import(Uint8List bytes, {required bool isSaved}) async {
+    final Map<String, dynamic> json = await _session.send(
+      'POST',
+      '$_days/import',
+      query: {'save': '$isSaved'},
+      body: bytes,
+    ) as Map<String, dynamic>;
+    final String? month = json['month'] as String?;
+    List<T> list<T>(String key, T Function(Object? item) parse) =>
+        [for (final Object? item in json[key] as List<dynamic>) parse(item)];
+    Pharmacy pharmacy(Object? item) =>
+        Pharmacy.fromJson(item! as Map<String, dynamic>);
+    return (
+      month: month == null ? null : DateTime.parse(month),
+      days: list('days', (item) => _importDay(item! as Map<String, dynamic>)),
+      missingDates:
+          list('missingDates', (item) => DateTime.parse(item! as String)),
+      createdPharmacies: list('createdPharmacies', pharmacy),
+      updatedPharmacies: list('updatedPharmacies', pharmacy),
+      errors: list('errors', (item) => item! as String),
+    );
+  }
+
+  static DutyImportDay _importDay(Map<String, dynamic> json) => (
+        date: DateTime.parse(json['date'] as String),
+        hours: '${formatTime(_time(json['startsAt'] as String))} – '
+            '${formatTime(_time(json['endsAt'] as String))}',
+        pharmacies: [
+          for (final Object? name in json['pharmacies'] as List<dynamic>)
+            name! as String,
+        ],
+        isReplaced: json['isReplaced'] as bool,
+      );
 
   static AdminPharmacy _pharmacy(Map<String, dynamic> json) =>
       (id: json['id'] as String, details: Pharmacy.fromJson(json));

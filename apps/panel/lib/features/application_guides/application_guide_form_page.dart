@@ -154,7 +154,6 @@ class _ApplicationGuideFormPageState extends State<ApplicationGuideFormPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(PanelRoutes.applicationGuides),
       child: PanelScaffold(
         title: _isNew ? 'Yeni rehber' : 'Rehberi düzenle',
         body: _isLoading

@@ -12,17 +12,21 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private const string AdminUrl = "/api/admin/requests";
     private readonly HttpClient _public = factory.NewClient();
 
-    private static object Body(
+    private static MultipartFormDataContent Body(
         string? description = "Sokak lambası üç gündür yanmıyor.", string? category = "lighting",
-        string? phone = "0500 000 00 01", byte[]? photo = null) => new
+        string? phone = "0500 000 00 01", byte[][]? photos = null, byte[]? video = null) => RequestForm.From(new
         {
             category, description, neighborhood = "Abide Mahallesi", locationNote = "Okul karşısı",
-            fullName = " ", phone, photo,
-        };
+            fullName = " ", phone,
+        }, photos, video);
 
-    private static byte[] Png()
+    /// <summary>Oynatılamaz ama MP4 başlığı taşır.</summary>
+    private static byte[] Mp4(string brand = "isom") =>
+        [0, 0, 0, 24, .. "ftyp"u8, .. System.Text.Encoding.ASCII.GetBytes(brand), .. new byte[1000]];
+
+    private static byte[] Png(int width = 20)
     {
-        using var bitmap = new SKBitmap(20, 10);
+        using var bitmap = new SKBitmap(width, 10);
         using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
@@ -33,8 +37,8 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private async Task<string> Create(object body) =>
-        (await Json(await _public.PostAsJsonAsync(Url, body))).GetProperty("trackingCode").GetString()!;
+    private async Task<string> Create(HttpContent body) =>
+        (await Json(await _public.PostAsync(Url, body))).GetProperty("trackingCode").GetString()!;
 
     private static async Task<JsonElement> Find(HttpClient staff, string code) =>
         Assert.Single((await Json(await staff.GetAsync($"{AdminUrl}?search={code}"))).GetProperty("items").EnumerateArray());
@@ -50,8 +54,10 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var detail = await Json(await staff.GetAsync($"{AdminUrl}/{id}"));
         Assert.Equal("0500 000 00 01", detail.GetProperty("phone").GetString());
         Assert.Equal(JsonValueKind.Null, detail.GetProperty("fullName").ValueKind);
-        Assert.False(detail.GetProperty("hasPhoto").GetBoolean());
-        Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync($"{AdminUrl}/{id}/photo")).StatusCode);
+        Assert.Equal(0, detail.GetProperty("photos").GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("videoUrl").ValueKind);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await staff.GetAsync($"{AdminUrl}/{id}/photos/{Guid.NewGuid()}")).StatusCode);
 
         await Json(await staff.PutAsJsonAsync($"{AdminUrl}/{id}", new { status = "cozuldu", reply = " Lamba değişti. " }));
         // Tiresiz ve küçük harfle yazılan kod da bulunur.
@@ -64,11 +70,13 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Photo_is_only_visible_to_authorized_staff()
+    public async Task Photos_are_only_visible_to_authorized_staff()
     {
         var before = Directory.GetFiles(factory.PrivateUploadsPath);
-        var code = await Create(Body(photo: Png()));
-        var file = Path.GetFileName(Assert.Single(Directory.GetFiles(factory.PrivateUploadsPath).Except(before)));
+        var code = await Create(Body(photos: [Png(20), Png(30), Png(40)]));
+        var added = Directory.GetFiles(factory.PrivateUploadsPath).Except(before).ToArray();
+        Assert.Equal(3, added.Length);
+        var file = Path.GetFileName(added[0]);
         var folder = Path.GetFileName(factory.PrivateUploadsPath);
         foreach (var path in new[] { $"/uploads/{file}", $"/uploads-ozel/{file}", $"/uploads/..%2F{folder}%2F{file}" })
             Assert.False((await _public.GetAsync(path)).IsSuccessStatusCode, path);
@@ -76,16 +84,53 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var staff = await factory.SignInAsync(AppRoles.WhiteDesk);
         var summary = await Find(staff, code);
         Assert.True(summary.GetProperty("hasPhoto").GetBoolean());
-        var url = $"{AdminUrl}/{summary.GetProperty("id").GetString()}/photo";
-        var photo = await staff.GetAsync(url);
-        Assert.Equal("image/jpeg", photo.Content.Headers.ContentType!.MediaType);
-        Assert.True(photo.Headers.CacheControl!.NoStore);
-        using var bitmap = SKBitmap.Decode(await photo.Content.ReadAsByteArrayAsync());
-        Assert.Equal((20, 10), (bitmap.Width, bitmap.Height));
+        Assert.False(summary.GetProperty("hasVideo").GetBoolean());
+        var url = $"{AdminUrl}/{summary.GetProperty("id").GetString()}";
+        var photos = (await Json(await staff.GetAsync(url))).GetProperty("photos").EnumerateArray()
+            .Select(p => $"{url}/photos/{p.GetString()}").ToArray();
+        var widths = new List<int>();
+        foreach (var photoUrl in photos)
+        {
+            var photo = await staff.GetAsync(photoUrl);
+            Assert.Equal("image/jpeg", photo.Content.Headers.ContentType!.MediaType);
+            Assert.True(photo.Headers.CacheControl!.NoStore);
+            using var bitmap = SKBitmap.Decode(await photo.Content.ReadAsByteArrayAsync());
+            widths.Add(bitmap.Width);
+        }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await _public.GetAsync(url)).StatusCode);
+        Assert.Equal([20, 30, 40], widths);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _public.GetAsync(photos[0])).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await (await factory.SignInAsync(AppRoles.Press)).GetAsync(url)).StatusCode);
+            (await (await factory.SignInAsync(AppRoles.Press)).GetAsync(photos[0])).StatusCode);
+        // Başka talebin adresinden açılamaz.
+        var otherId = (await Find(staff, await Create(Body()))).GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await staff.GetAsync($"{AdminUrl}/{otherId}/photos/{photos[0].Split('/')[^1]}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Video_opens_only_with_the_link_given_to_staff()
+    {
+        var code = await Create(Body(photos: [Png()], video: Mp4()));
+        var staff = await factory.SignInAsync(AppRoles.WhiteDesk);
+        var summary = await Find(staff, code);
+        Assert.True(summary.GetProperty("hasVideo").GetBoolean());
+        var detail = await Json(await staff.GetAsync($"{AdminUrl}/{summary.GetProperty("id").GetString()}"));
+        Assert.Equal(1, detail.GetProperty("photos").GetArrayLength());
+        var url = detail.GetProperty("videoUrl").GetString()!;
+
+        // Tarayıcı oynatıcısı oturum göndermez, videoyu parça parça ister.
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Range = new(4, 7);
+        var part = await _public.SendAsync(request);
+        Assert.Equal(HttpStatusCode.PartialContent, part.StatusCode);
+        Assert.Equal("video/mp4", part.Content.Headers.ContentType!.MediaType);
+        Assert.True(part.Headers.CacheControl!.NoStore);
+        Assert.Equal("ftyp", await part.Content.ReadAsStringAsync());
+        Assert.Equal(Mp4(), await _public.GetByteArrayAsync(url));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await _public.GetAsync(url[..^3] + "AAA")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _public.GetAsync("/api/requests/video/yok")).StatusCode);
     }
 
     [Fact]
@@ -122,14 +167,21 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Invalid_requests_are_rejected()
     {
-        object[] invalid =
+        MultipartFormDataContent[] invalid =
         [
             Body(description: "kısa"), Body(description: null), Body(category: null), Body(category: "yok"),
-            Body(phone: "12345"), Body(phone: null), Body(photo: "görsel değil"u8.ToArray()),
+            Body(phone: "12345"), Body(phone: null), Body(photos: ["görsel değil"u8.ToArray()]),
+            // Sonuncusu bozuksa önceki dosyalar da silinir.
+            Body(photos: [Png(), "görsel değil"u8.ToArray()]), Body(photos: [Png()], video: "video değil!!"u8.ToArray()),
+            Body(photos: [Png()], video: Mp4("heic")), Body(photos: [.. Enumerable.Repeat(Png(), 6)]),
         ];
         var before = Directory.GetFiles(factory.PrivateUploadsPath).Length;
         foreach (var body in invalid)
-            Assert.Equal(HttpStatusCode.BadRequest, (await _public.PostAsJsonAsync(Url, body)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await _public.PostAsync(Url, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge,
+            (await _public.PostAsync(Url, Body(photos: [new byte[10 * 1024 * 1024 + 1]]))).StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge,
+            (await _public.PostAsync(Url, Body(video: new byte[100 * 1024 * 1024 + 1]))).StatusCode);
         Assert.Equal(before, Directory.GetFiles(factory.PrivateUploadsPath).Length);
 
         foreach (var code in new[] { "BM-22222-22222", "yok" })

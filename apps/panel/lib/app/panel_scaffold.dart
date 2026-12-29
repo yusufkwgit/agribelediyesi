@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../features/auth/auth_session.dart';
 import '../features/auth/change_password_page.dart';
 import '../features/auth/panel_user.dart';
+import 'panel_theme.dart';
 import 'routes.dart';
+import 'theme_mode_controller.dart';
 
 /// Panel sayfalarının ortak iskeleti: üst çubuk, hesap menüsü ve bölüm
 /// sayfalarında gezinme (geniş ekranda yan çubuk, dar ekranda çekmece).
@@ -23,8 +25,8 @@ class PanelScaffold extends StatelessWidget {
   final String title;
   final Widget body;
 
-  /// Bölümün adresi; bölüm sayfalarında verilir. Formlarda verilmez; böylece kaydedilmemiş
-  /// değişiklikler menüden çıkarak kaybedilemez.
+  /// Bölümün adresi; bölüm sayfalarında verilir. Formlarda verilmez; böylece
+  /// kaydedilmemiş değişiklikler menüden çıkarak kaybedilemez.
   final String? section;
   final Widget? floatingActionButton;
 
@@ -55,10 +57,28 @@ class PanelScaffold extends StatelessWidget {
     final bool hasMenu = sections.length > 1;
     final bool isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
 
-    return Scaffold(
+    final bool hasDrawer = hasMenu && !isWide;
+    final bool goesHome = section != null && section != PanelRoutes.home;
+    final bool canGoBack =
+        goesHome || (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+
+    final Widget page = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PageHeader(title: title, canGoBack: canGoBack),
+        Expanded(child: body),
+      ],
+    );
+
+    final Widget scaffold = Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        // Geri düğmesi sayfa adının yanındadır.
+        automaticallyImplyLeading: false,
+        leading: hasDrawer ? const DrawerButton() : null,
+        titleSpacing: hasDrawer ? 0 : null,
+        title: const _PanelName(),
         actions: [
+          const ThemeModeButton(),
           PopupMenuButton<void>(
             tooltip: 'Hesap',
             icon: const Icon(Icons.account_circle_outlined),
@@ -86,13 +106,13 @@ class PanelScaffold extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
         ],
       ),
-      drawer: hasMenu && !isWide
+      drawer: hasDrawer
           ? _SectionDrawer(sections: sections, selected: selected)
           : null,
       floatingActionButton: floatingActionButton,
       body: SafeArea(
         child: !hasMenu || !isWide
-            ? body
+            ? page
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -104,7 +124,6 @@ class PanelScaffold extends StatelessWidget {
                             BoxConstraints(minHeight: constraints.maxHeight),
                         child: IntrinsicHeight(
                           child: NavigationRail(
-                            backgroundColor: context.palette.surface,
                             labelType: NavigationRailLabelType.all,
                             selectedIndex: selected,
                             onDestinationSelected: (index) =>
@@ -122,12 +141,98 @@ class PanelScaffold extends StatelessWidget {
                     ),
                   ),
                   const VerticalDivider(width: 1),
-                  Expanded(child: body),
+                  Expanded(child: page),
                 ],
               ),
       ),
     );
+
+    // Android'in geri tuşu uygulamayı kapatmak yerine düğmeyle aynı işi yapar.
+    return goesHome
+        ? PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) context.go(PanelRoutes.home);
+            },
+            child: scaffold,
+          )
+        : scaffold;
   }
+}
+
+/// Üst çubukta logo ve panelin adı. Dar ekrana sığması için küçülür.
+class _PanelName extends StatelessWidget {
+  const _PanelName();
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      children: [
+        const PanelLogo(size: 40),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ağrı Belediyesi',
+                  style:
+                      textTheme.titleMedium?.copyWith(color: AppColors.white),
+                ),
+                Text(
+                  'Mobil Uygulama Yönetim Paneli',
+                  style:
+                      textTheme.labelMedium?.copyWith(color: AppColors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Sayfanın sol üstündeki adı ve geri düğmesi.
+class _PageHeader extends StatelessWidget {
+  const _PageHeader({required this.title, required this.canGoBack});
+
+  final String title;
+  final bool canGoBack;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          canGoBack ? AppSpacing.xs : AppSpacing.pageMargin,
+          AppSpacing.sm,
+          AppSpacing.pageMargin,
+          0,
+        ),
+        child: SizedBox(
+          height: 48,
+          child: Row(
+            children: [
+              if (canGoBack) const BackButton(),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.headlineLarge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class _SectionDrawer extends StatelessWidget {
@@ -145,7 +250,21 @@ class _SectionDrawer extends StatelessWidget {
         context.go(sections[index].route);
       },
       children: [
-        const SizedBox(height: AppSpacing.lg),
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Row(
+            children: [
+              const PanelLogo(size: 56),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  'Ağrı Belediyesi',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ],
+          ),
+        ),
         for (final PanelSection section in sections)
           NavigationDrawerDestination(
             icon: Icon(section.icon),
@@ -193,11 +312,11 @@ class PanelList extends StatelessWidget {
   }
 }
 
-/// Listelerdeki dokunulabilir satır.
+/// Listelerdeki satır; [onTap] verilirse dokunulabilir.
 class PanelCard extends StatelessWidget {
-  const PanelCard({super.key, required this.onTap, required this.child});
+  const PanelCard({super.key, this.onTap, required this.child});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget child;
 
   @override

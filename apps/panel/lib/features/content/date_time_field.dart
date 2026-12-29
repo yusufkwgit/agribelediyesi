@@ -21,6 +21,7 @@ class DateTimeField extends StatelessWidget {
     required this.label,
     required this.value,
     required this.initialDate,
+    this.firstDate,
     required this.onChanged,
     this.onCleared,
     this.validator,
@@ -33,6 +34,9 @@ class DateTimeField extends StatelessWidget {
 
   /// Değer yokken seçicinin açılacağı an.
   final DateTime initialDate;
+
+  /// Seçilebilen ilk gün; verilmezse bu yılın başıdır.
+  final DateTime? firstDate;
   final ValueChanged<DateTime> onChanged;
 
   /// İsteğe bağlı alanlarda verilir.
@@ -44,9 +48,8 @@ class DateTimeField extends StatelessWidget {
   Future<void> _pick(BuildContext context) async {
     final DateTime initial = value ?? initialDate;
     final int thisYear = TurkeyTime.now().year;
-    final DateTime first = DateTime(
-      initial.year < thisYear ? initial.year : thisYear,
-    );
+    final DateTime first = firstDate ??
+        DateTime(initial.year < thisYear ? initial.year : thisYear);
     final DateTime? day = await showDatePicker(
       context: context,
       initialDate: initial,

@@ -274,7 +274,6 @@ class _ContentFormPageState extends State<ContentFormPage> {
     return UnsavedChangesGuard(
       isDirty: _isDirty,
       isSaving: _isSaving,
-      onLeave: () => context.go(_type.route),
       child: PanelScaffold(
         title: _isNew
             ? 'Yeni ${_type.singularLower}'

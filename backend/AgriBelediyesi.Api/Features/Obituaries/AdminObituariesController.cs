@@ -1,4 +1,5 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,7 @@ namespace AgriBelediyesi.Api.Features.Obituaries;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/obituaries")]
-public class AdminObituariesController(AppDbContext db, TimeProvider clock) : ControllerBase
+public class AdminObituariesController(AppDbContext db, AuditLogger audit, TimeProvider clock) : ControllerBase
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -36,6 +37,7 @@ public class AdminObituariesController(AppDbContext db, TimeProvider clock) : Co
         var item = new Obituary { FullName = "", Neighborhood = "", Mosque = "", Cemetery = "", CreatedAt = Now };
         Apply(item, request);
         db.Obituaries.Add(item);
+        audit.AddCreated(AuditModule.Obituaries, item.Id, item.FullName, item.IsPublished);
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = item.Id }, ToResponse(item));
     }
@@ -45,7 +47,9 @@ public class AdminObituariesController(AppDbContext db, TimeProvider clock) : Co
     {
         var item = await db.Obituaries.FindAsync(id);
         if (item is null) return NotFound();
+        var wasPublished = item.IsPublished;
         Apply(item, request);
+        audit.AddUpdated(AuditModule.Obituaries, item.Id, item.FullName, wasPublished, item.IsPublished);
         await db.SaveChangesAsync();
         return ToResponse(item);
     }
@@ -56,6 +60,7 @@ public class AdminObituariesController(AppDbContext db, TimeProvider clock) : Co
         var item = await db.Obituaries.FindAsync(id);
         if (item is null) return NotFound();
         db.Obituaries.Remove(item);
+        audit.Add(AuditAction.Deleted, AuditModule.Obituaries, item.Id, item.FullName);
         await db.SaveChangesAsync();
         return NoContent();
     }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../providers/home_provider.dart';
 import '../widgets/announcements_section.dart';
 import '../widgets/contact_strip.dart';
@@ -47,7 +48,10 @@ class HomePage extends StatelessWidget {
                   ),
                 ),
                 child: RefreshIndicator(
-                  onRefresh: () => context.read<HomeProvider>().load(),
+                  onRefresh: () => Future.wait([
+                    context.read<HomeProvider>().load(),
+                    context.read<NotificationsProvider>().load(),
+                  ]),
                   child: ListView(
                     key: const PageStorageKey<String>('home-list'),
                     padding: const EdgeInsets.fromLTRB(

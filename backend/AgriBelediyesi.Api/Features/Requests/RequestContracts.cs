@@ -3,7 +3,7 @@ using AgriBelediyesi.Api.Data;
 
 namespace AgriBelediyesi.Api.Features.Requests;
 
-/// <param name="Photo">JSON'da base64; en fazla <see cref="Images.ImageStore.MaxUploadBytes"/>.</param>
+/// <summary>Form olarak (multipart) gelir; dosyalar JSON'da üçte bir büyür ve bellekte tutulurdu.</summary>
 public record CreateRequestRequest(
     [Required(ErrorMessage = "Konu zorunludur.")]
     RequestCategory? Category,
@@ -21,9 +21,11 @@ public record CreateRequestRequest(
     [MaxLength(20, ErrorMessage = "Geçerli bir telefon numarası girin.")]
     [RegularExpression(@"^\s*0?\s*[2-5](\s*[0-9]){9}\s*$", ErrorMessage = "Geçerli bir telefon numarası girin.")]
     string Phone,
-    byte[]? Photo);
+    [MaxLength(RequestFiles.MaxPhotos, ErrorMessage = "En fazla 5 fotoğraf ekleyebilirsiniz.")]
+    List<IFormFile>? Photos,
+    IFormFile? Video);
 
-/// <summary>Takip koduyla dönen bilgi; ad, telefon, konum tarifi ve fotoğraf bilerek yoktur.</summary>
+/// <summary>Takip koduyla dönen bilgi; ad, telefon, konum tarifi ve dosyalar bilerek yoktur.</summary>
 public record TrackedRequest(
     string TrackingCode, RequestCategory Category, string Description, string Neighborhood,
     RequestStatus Status, string? Reply, DateTime CreatedAt, DateTime UpdatedAt)
@@ -35,13 +37,16 @@ public record TrackedRequest(
 /// <summary>Panel listesindeki satır; iletişim bilgisi yalnızca detayda verilir.</summary>
 public record AdminRequestSummary(
     Guid Id, string TrackingCode, RequestCategory Category, string Description, string Neighborhood,
-    RequestStatus Status, bool HasPhoto, DateTime CreatedAt);
+    RequestStatus Status, bool HasPhoto, bool HasVideo, DateTime CreatedAt);
 
 public record AdminRequestPage(IReadOnlyList<AdminRequestSummary> Items, int Total);
 
+/// <param name="Photos">Fotoğrafların kimlikleri, eklendikleri sırayla.</param>
+/// <param name="VideoUrl">Süreli bağlantı; bkz. <see cref="VideoLinks"/>. Video yoksa <c>null</c>.</param>
 public record AdminRequest(
     Guid Id, string TrackingCode, RequestCategory Category, string Description, string Neighborhood,
-    string? LocationNote, string? FullName, string Phone, bool HasPhoto, RequestStatus Status, string? Reply,
+    string? LocationNote, string? FullName, string Phone, IReadOnlyList<Guid> Photos,
+    string? VideoUrl, RequestStatus Status, string? Reply,
     DateTime CreatedAt, DateTime UpdatedAt);
 
 public record UpdateRequestRequest(

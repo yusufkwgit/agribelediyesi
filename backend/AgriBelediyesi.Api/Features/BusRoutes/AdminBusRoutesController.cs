@@ -1,4 +1,5 @@
 using AgriBelediyesi.Api.Data;
+using AgriBelediyesi.Api.Features.AuditLogs;
 using AgriBelediyesi.Api.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,7 @@ namespace AgriBelediyesi.Api.Features.BusRoutes;
 [ApiController]
 [Authorize(AppPolicies.ManageContent)]
 [Route("api/admin/bus-routes")]
-public class AdminBusRoutesController(AppDbContext db) : ControllerBase
+public class AdminBusRoutesController(AppDbContext db, AuditLogger audit) : ControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminBusRouteSummary>> List(CancellationToken ct) =>
@@ -32,6 +33,7 @@ public class AdminBusRoutesController(AppDbContext db) : ControllerBase
         var route = new BusRoute { Code = "", Name = "", StartPoint = "", EndPoint = "" };
         Apply(route, request);
         db.BusRoutes.Add(route);
+        audit.Add(AuditAction.Created, AuditModule.BusRoutes, route.Id, NameOf(route));
         await db.SaveChangesAsync();
         return CreatedAtAction(nameof(Get), new { id = route.Id }, ToResponse(route));
     }
@@ -42,7 +44,10 @@ public class AdminBusRoutesController(AppDbContext db) : ControllerBase
         var route = await Find(id);
         if (route is null) return NotFound();
         if (await IsCodeTaken(request.Code, id)) return CodeTaken(request.Code);
+        var wasActive = route.IsActive;
         Apply(route, request);
+        audit.Add(AuditAction.Updated, AuditModule.BusRoutes, route.Id, NameOf(route),
+            wasActive == route.IsActive ? null : route.IsActive ? "Aktif edildi" : "Pasife alındı");
         await db.SaveChangesAsync();
         return ToResponse(route);
     }
@@ -54,9 +59,12 @@ public class AdminBusRoutesController(AppDbContext db) : ControllerBase
         var route = await db.BusRoutes.FindAsync(id);
         if (route is null) return NotFound();
         db.BusRoutes.Remove(route);
+        audit.Add(AuditAction.Deleted, AuditModule.BusRoutes, route.Id, NameOf(route));
         await db.SaveChangesAsync();
         return NoContent();
     }
+
+    private static string NameOf(BusRoute route) => $"{route.Code} · {route.Name}";
 
     private Task<BusRoute?> Find(Guid id, CancellationToken ct = default) => db.BusRoutes.AsSplitQuery()
         .Include(r => r.Stops).Include(r => r.Schedules).SingleOrDefaultAsync(r => r.Id == id, ct);
