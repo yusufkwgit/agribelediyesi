@@ -13,7 +13,7 @@ namespace AgriBelediyesi.Api.Features.Requests;
 [Authorize(AppPolicies.ManageRequests)]
 [Route("api/admin/requests")]
 public class AdminRequestsController(
-    AppDbContext db, ImageStore images, VideoLinks videoLinks, AuditLogger audit,
+    AppDbContext db, ImageStore images, RequestFiles requestFiles, VideoLinks videoLinks, AuditLogger audit,
     NotificationService notifications, TimeProvider clock)
     : ControllerBase
 {
@@ -59,7 +59,7 @@ public class AdminRequestsController(
     public async Task<IActionResult> Photo(Guid id, Guid photoId, CancellationToken ct)
     {
         var item = await db.Requests.AsNoTracking().Include(r => r.Files).SingleOrDefaultAsync(r => r.Id == id, ct);
-        var photo = item?.Files.Find(f => f.Id == photoId && f.Kind == RequestFileKind.Photo);
+        var photo = item?.Files.Find(f => f.Id == photoId && f.Kind != RequestFileKind.Video);
         if (item is null || photo is null) return NotFound();
         await audit.SaveViewAsync(item);
         var stream = images.OpenPrivate(photo.FileName);
@@ -69,10 +69,15 @@ public class AdminRequestsController(
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<AdminRequest>> Update(Guid id, UpdateRequestRequest request)
+    [RequestSizeLimit(ImageStore.MaxUploadBytes + 1024 * 1024)]
+    public async Task<ActionResult<AdminRequest>> Update(Guid id, [FromForm] UpdateRequestRequest request)
     {
         var item = await db.Requests.Include(r => r.Files).SingleOrDefaultAsync(r => r.Id == id);
         if (item is null) return NotFound();
+        var (added, error, statusCode) = await requestFiles.SaveAsync(
+            request.AfterPhoto is null ? [] : [request.AfterPhoto], null, HttpContext.RequestAborted);
+        if (error is not null) return Problem(error, statusCode: statusCode);
+
         var (oldStatus, oldReply) = (item.Status, item.Reply);
         item.Status = request.Status!.Value;
         item.Reply = string.IsNullOrWhiteSpace(request.Reply) ? null : request.Reply.Trim();
@@ -81,10 +86,33 @@ public class AdminRequestsController(
         if (item.Status != oldStatus) changes.Add($"Durum: {LabelOf(oldStatus)} → {LabelOf(item.Status)}");
         // Yanıtın metni kişisel bilgi içerebilir; yazılmaz.
         if (item.Reply != oldReply) changes.Add(item.Reply is null ? "Yanıt kaldırıldı" : "Yanıt yazıldı");
+        var removed = added.Count > 0 || request.RemoveAfterPhoto
+            ? item.Files.Where(f => f.Kind == RequestFileKind.AfterPhoto).ToList()
+            : [];
+        foreach (var file in removed) item.Files.Remove(file);
+        foreach (var file in added)
+        {
+            file.Kind = RequestFileKind.AfterPhoto;
+            item.Files.Add(file);
+        }
+
+        if (added.Count > 0)
+            changes.Add($"Sonrası fotoğrafı {(removed.Count > 0 ? "değiştirildi" : "eklendi")}");
+        else if (removed.Count > 0) changes.Add("Sonrası fotoğrafı kaldırıldı");
         audit.Add(AuditAction.Updated, AuditModule.Requests, item.Id, item.TrackingCode,
             changes.Count == 0 ? null : string.Join("; ", changes));
         notifications.AddRequestUpdated(item, oldStatus, oldReply);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch
+        {
+            requestFiles.Delete(added);
+            throw;
+        }
+
+        requestFiles.Delete(removed);
         return ToResponse(item);
     }
 
@@ -101,5 +129,6 @@ public class AdminRequestsController(
         r.Id, r.TrackingCode, r.Category, r.Description, r.Neighborhood, r.LocationNote, r.FullName, r.Phone,
         [.. r.Files.Where(f => f.Kind == RequestFileKind.Photo).OrderBy(f => f.SortOrder).Select(f => f.Id)],
         r.Files.Find(f => f.Kind == RequestFileKind.Video) is { } video ? videoLinks.Create(video.FileName) : null,
+        r.Files.Find(f => f.Kind == RequestFileKind.AfterPhoto)?.Id, r.Rating,
         r.Status, r.Reply, r.CreatedAt, r.UpdatedAt);
 }

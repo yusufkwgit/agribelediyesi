@@ -59,13 +59,16 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound,
             (await staff.GetAsync($"{AdminUrl}/{id}/photos/{Guid.NewGuid()}")).StatusCode);
 
-        await Json(await staff.PutAsJsonAsync($"{AdminUrl}/{id}", new { status = "cozuldu", reply = " Lamba değişti. " }));
+        await Json(await staff.PutAsync($"{AdminUrl}/{id}", RequestForm.From(new { status = "cozuldu", reply = " Lamba değişti. " })));
         // Tiresiz ve küçük harfle yazılan kod da bulunur.
         var tracked = await Json(await _public.GetAsync($"{Url}/{code.Replace("-", "").ToLowerInvariant()}"));
         Assert.Equal("cozuldu", tracked.GetProperty("status").GetString());
         Assert.Equal("Lamba değişti.", tracked.GetProperty("reply").GetString());
         Assert.Equal(
-            ["category", "createdAt", "description", "neighborhood", "reply", "status", "trackingCode", "updatedAt"],
+            [
+                "afterPhoto", "canRate", "category", "createdAt", "description", "neighborhood", "photos", "rating",
+                "reply", "status", "trackingCode", "updatedAt",
+            ],
             tracked.EnumerateObject().Select(p => p.Name).Order());
     }
 
@@ -194,8 +197,8 @@ public class RequestTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var staff = await factory.SignInAsync(AppRoles.WhiteDesk);
         var url = $"{AdminUrl}/{(await Find(staff, await Create(Body()))).GetProperty("id").GetString()}";
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await staff.PutAsJsonAsync(url, new { status = "reddedildi", reply = " " })).StatusCode);
-        await Json(await staff.PutAsJsonAsync(url, new { status = "reddedildi", reply = "Yetki alanımız dışında." }));
+            (await staff.PutAsync(url, RequestForm.From(new { status = "reddedildi", reply = " " }))).StatusCode);
+        await Json(await staff.PutAsync(url, RequestForm.From(new { status = "reddedildi", reply = "Yetki alanımız dışında." })));
     }
 
     [Fact]

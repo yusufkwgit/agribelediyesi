@@ -25,7 +25,7 @@ public enum RequestStatus
 
 /// <summary>
 /// Beyaz Masa talebi. Kişisel veri içerir: yalnızca yetkili personele, takip koduyla
-/// soran vatandaşa ise iletişim bilgisi ve dosyalar olmadan verilir.
+/// soran vatandaşa ise iletişim bilgisi ve gönderdiği dosyalar olmadan verilir.
 /// </summary>
 public class CitizenRequest
 {
@@ -54,6 +54,9 @@ public class CitizenRequest
     /// <summary>Personelin vatandaşa yanıtı.</summary>
     public string? Reply { get; set; }
 
+    /// <summary>Vatandaşın çözülen talebe bir kez verdiği 1–5 arası memnuniyet puanı.</summary>
+    public int? Rating { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
@@ -69,9 +72,12 @@ public enum RequestFileKind
 {
     Photo,
     Video,
+
+    /// <summary>Personelin çözülen talebe eklediği "Sonrası" fotoğrafı; talepte en fazla bir tanedir.</summary>
+    AfterPhoto,
 }
 
-/// <summary>Talebe eklenen fotoğraf veya video.</summary>
+/// <summary>Talebe eklenen fotoğraf veya video; <see cref="RequestFileKind.AfterPhoto"/> dışındakiler vatandaşındır.</summary>
 public class RequestFile
 {
     public Guid Id { get; set; }

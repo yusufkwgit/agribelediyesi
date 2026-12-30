@@ -12,6 +12,8 @@ import '../../../../core/widgets/list_status.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../shared/widgets/module_page.dart';
 import '../providers/white_desk_provider.dart';
+import '../widgets/request_photos.dart';
+import '../widgets/request_rating.dart';
 
 /// Talebin takip kodu, durumu ve belediyenin yanıtı.
 ///
@@ -104,6 +106,16 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                 ),
               ),
             ),
+          ],
+          if (request.photoIds.isNotEmpty || request.afterPhotoId != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            RequestPhotos(request: request),
+          ],
+          if (request.canRate || request.rating != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            SectionHeader(title: context.tr('Değerlendirme')),
+            const SizedBox(height: AppSpacing.md),
+            RequestRating(request: request),
           ],
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(title: context.tr('Talep Bilgileri')),

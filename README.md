@@ -35,6 +35,12 @@ yeniden kodlanmaz; çekim konumu dosyada kalabilir. Diskte 2 GB'tan az yer kalı
 kabul edilmez. Canlıda API'nin önündeki sunucu 160 MB'lık isteğe izin vermelidir: IIS'te
 `maxAllowedContentLength` (varsayılanı 30 MB), nginx'te `client_max_body_size`.
 
+Görevli, çözülen talebe bir "Sonrası" fotoğrafı ekleyebilir. Bu fotoğrafı yanıt gibi
+takip kodunu bilen herkes görür; yüz ve plaka görünmemelidir. Vatandaşın kendi
+fotoğrafları ise yalnızca talebi gönderen hesaba açılır, takip koduyla verilmez.
+Çözülen talebe 1–5 arası puan bir kez verilir: hesapla gönderilmişse yalnızca o hesap,
+girişsiz gönderilmişse kodu bilen kişi puanlar. Panel ana sayfası ortalamayı gösterir.
+
 ## İşlem kayıtları
 
 Personelin panelde yaptığı ekleme, düzenleme, yayımlama ve silmeler, kullanıcı ve

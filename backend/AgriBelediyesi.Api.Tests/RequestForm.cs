@@ -2,11 +2,12 @@ using System.Net.Http.Headers;
 
 namespace AgriBelediyesi.Api.Tests;
 
-/// <summary>Vatandaş uygulamasının gönderdiği talep formu.</summary>
+/// <summary>Vatandaş uygulamasının ve panelin gönderdiği talep formları.</summary>
 public static class RequestForm
 {
     /// <param name="fields">Anonim nesne; <c>null</c> alanlar gönderilmez.</param>
-    public static MultipartFormDataContent From(object fields, byte[][]? photos = null, byte[]? video = null)
+    public static MultipartFormDataContent From(object fields, byte[][]? photos = null, byte[]? video = null,
+        byte[]? afterPhoto = null)
     {
         var form = new MultipartFormDataContent();
         foreach (var property in fields.GetType().GetProperties())
@@ -17,6 +18,7 @@ public static class RequestForm
 
         foreach (var photo in photos ?? []) form.Add(File(photo), "photos", "foto.jpg");
         if (video is not null) form.Add(File(video), "video", "video.mp4");
+        if (afterPhoto is not null) form.Add(File(afterPhoto), "afterPhoto", "foto.jpg");
         return form;
     }
 

@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/panel_scaffold.dart';
 import '../../app/routes.dart';
 import '../../app/unsaved_changes_guard.dart';
+import '../content/image_field.dart';
 import 'request_repository.dart';
 
 /// Talebin bilgileri, dosyaları ve personelin yanıtı.
@@ -26,6 +27,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
 
   AdminRequest? _item;
   RequestStatus _status = RequestStatus.alindi;
+
+  /// Yeni seçilen "Sonrası" fotoğrafı.
+  Uint8List? _afterPhoto;
+  bool _isAfterPhotoRemoved = false;
   bool _isSaving = false;
   bool _isDirty = false;
   String? _loadError;
@@ -79,6 +84,8 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             widget.requestId,
             status: _status,
             reply: _reply.text.trim(),
+            afterPhoto: _status == RequestStatus.cozuldu ? _afterPhoto : null,
+            removeAfterPhoto: _isAfterPhotoRemoved,
           );
       if (!mounted) return;
       showMessage(context, 'Talep güncellendi.');
@@ -128,20 +135,22 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             ('Ad soyad', item.fullName),
             ('Telefon', item.phone),
             ('Gönderilme', DateFormatter.dateTime(details.createdAt)),
+            if (details.rating case final int rating)
+              ('Memnuniyet puanı', '$rating / 5'),
           ])
             if (value != null) ...[
               Text(label, style: textTheme.bodySmall),
               SelectableText(value, style: textTheme.bodyLarge),
               const SizedBox(height: AppSpacing.md),
             ],
-          if (item.photoIds.isNotEmpty) ...[
+          if (details.photoIds.isNotEmpty) ...[
             Text('Fotoğraflar', style: textTheme.bodySmall),
             const SizedBox(height: AppSpacing.xs),
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
               children: [
-                for (final String photoId in item.photoIds)
+                for (final String photoId in details.photoIds)
                   _RequestPhoto(requestId: item.id, photoId: photoId),
               ],
             ),
@@ -199,6 +208,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                 ? 'Reddedilen talebe gerekçe yazın.'
                 : null,
           ),
+          if (_status == RequestStatus.cozuldu) ...[
+            const SizedBox(height: AppSpacing.md),
+            ..._buildAfterPhoto(context, item),
+          ],
           if (_saveError != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -217,6 +230,51 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
         ],
       ),
     );
+  }
+
+  List<Widget> _buildAfterPhoto(BuildContext context, AdminRequest item) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Uint8List? picked = _afterPhoto;
+    final String? savedId =
+        _isAfterPhotoRemoved ? null : item.details.afterPhotoId;
+
+    return [
+      Text(
+        'Sonrası fotoğrafı (isteğe bağlı)',
+        style: textTheme.titleMedium,
+      ),
+      Text(
+        'Takip kodunu bilen herkes görür. Kişilerin yüzü ve araç plakası '
+        'görünmesin.',
+        style: textTheme.bodySmall,
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      if (picked == null && savedId != null) ...[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _RequestPhoto(requestId: item.id, photoId: savedId),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => setState(() {
+              _isAfterPhotoRemoved = true;
+              _isDirty = true;
+            }),
+            child: const Text('Fotoğrafı kaldır'),
+          ),
+        ),
+      ],
+      ImageField(
+        image: picked == null ? null : MemoryImage(picked),
+        onPicked: (bytes) => setState(() {
+          _afterPhoto = bytes;
+          _isDirty = true;
+        }),
+        onRemoved: () => setState(() => _afterPhoto = null),
+        allowsCamera: true,
+      ),
+    ];
   }
 }
 
@@ -264,7 +322,9 @@ class _RequestPhotoState extends State<_RequestPhoto> {
           if (snapshot.hasError) {
             return StatusMessage(
               text: 'Fotoğraf yüklenemedi.',
-              onRetry: () => setState(() => _photo = _fetch()),
+              onRetry: () => setState(() {
+                _photo = _fetch();
+              }),
             );
           }
           if (bytes == null) {

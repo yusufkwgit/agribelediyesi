@@ -76,12 +76,15 @@ public class DashboardTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var now = DateTime.UtcNow;
         var today = TurkeyTime.DateOf(now);
         var number = 0;
-        CitizenRequest Request(DateTime createdAt, RequestStatus status, RequestCategory category) => new()
+        CitizenRequest Request(
+            DateTime createdAt, RequestStatus status, RequestCategory category, int? rating = null) => new()
         {
             TrackingCode = $"BM-{++number}", Description = "Gizli metin", Neighborhood = "Gizli mahalle",
             FullName = "Gizli Kişi", Phone = "05000000001", CreatedAt = createdAt, UpdatedAt = createdAt,
-            Status = status, Category = category,
+            Status = status, Category = category, Rating = rating,
         };
+        Assert.Equal(JsonValueKind.Null, (await Get(await factory.SignInAsync(AppRoles.WhiteDesk)))
+            .GetProperty("requests").GetProperty("satisfaction").ValueKind);
         // Türkiye gününün iki ucu; UTC'ye göre farklı günlere düşerler.
         var dayStart = TurkeyTime.ToUtc(today.AddDays(-5), TimeOnly.MinValue);
         var dayEnd = TurkeyTime.EndOf(today.AddDays(-5)).AddSeconds(-1);
@@ -89,11 +92,12 @@ public class DashboardTests(ApiFactory factory) : IClassFixture<ApiFactory>
         {
             db.Requests.AddRange(
                 Request(dayStart, RequestStatus.Alindi, RequestCategory.Water),
-                Request(dayEnd, RequestStatus.Cozuldu, RequestCategory.Road),
+                Request(dayEnd, RequestStatus.Cozuldu, RequestCategory.Road, 5),
                 Request(now.AddDays(-7).AddMinutes(5), RequestStatus.Inceleniyor, RequestCategory.Water),
                 Request(now.AddDays(-7).AddMinutes(-5), RequestStatus.Inceleniyor, RequestCategory.Water),
                 Request(now.AddDays(-8), RequestStatus.Reddedildi, RequestCategory.Other),
-                Request(TurkeyTime.ToUtc(today.AddDays(-29), TimeOnly.MinValue), RequestStatus.Cozuldu, RequestCategory.Road),
+                Request(TurkeyTime.ToUtc(today.AddDays(-29), TimeOnly.MinValue), RequestStatus.Cozuldu,
+                    RequestCategory.Road, 4),
                 // 30 günlük pencerenin hemen dışında, ama hâlâ açık.
                 Request(TurkeyTime.EndOf(today.AddDays(-30)).AddSeconds(-1), RequestStatus.Alindi, RequestCategory.Parks));
             await db.SaveChangesAsync();
@@ -105,6 +109,9 @@ public class DashboardTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var requests = dashboard.GetProperty("requests");
         int Number(string name) => requests.GetProperty(name).GetInt32();
         Assert.Equal((2, 2, 2, 7), (Number("new"), Number("inProgress"), Number("overdue"), Number("overdueDays")));
+
+        Assert.Equal((4.5, 2), (requests.GetProperty("satisfaction").GetProperty("average").GetDouble(),
+            requests.GetProperty("satisfaction").GetProperty("count").GetInt32()));
 
         var daily = requests.GetProperty("daily").EnumerateArray().Select(d => d.GetProperty("count").GetInt32()).ToList();
         Assert.Equal(30, daily.Count);

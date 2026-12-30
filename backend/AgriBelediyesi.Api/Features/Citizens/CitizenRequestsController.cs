@@ -21,8 +21,8 @@ public class CitizenRequestsController(AppDbContext db) : ControllerBase
     {
         Response.Headers.CacheControl = "no-store";
         var id = User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value;
-        var items = await db.Requests.AsNoTracking().Where(r => r.CitizenId == id)
+        var items = await db.Requests.AsNoTracking().Include(r => r.Files).Where(r => r.CitizenId == id)
             .OrderByDescending(r => r.CreatedAt).Take(MaxItems).ToListAsync(ct);
-        return items.Select(TrackedRequest.From).ToList();
+        return items.Select(r => TrackedRequest.From(r, id)).ToList();
     }
 }

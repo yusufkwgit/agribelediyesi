@@ -180,6 +180,22 @@ const Map<String, String> kurmanjiTexts = {
   'Bekliyor': 'Li bendê ye',
   'Gönderilme': 'Dema şandinê',
   'Son güncelleme': 'Nûkirina dawî',
+  'Öncesi': 'Berê',
+  'Sonrası': 'Paşê',
+  'Öncesi ve Sonrası': 'Berê û Paşê',
+  'Gönderdiğiniz Fotoğraflar': 'Wêneyên We Şandine',
+  'Sonuç Fotoğrafı': 'Wêneya Encamê',
+  'Büyüt': 'Mezin bike',
+  'Kapat': 'Bigire',
+  'Fotoğraf yüklenemedi. Yeniden denemek için dokunun.':
+      'Wêne nehat barkirin. Ji bo ceribandina dîsa lê bixin.',
+  'Değerlendirme': 'Nirxandin',
+  'Sonuçtan ne kadar memnun kaldınız?': 'Hûn çiqas ji encamê razî ne?',
+  '{sayi} yıldız': '{sayi} stêrk',
+  'İsteğe bağlıdır. Puan bir kez verilir, sonradan değiştirilemez.':
+      'Ne mecbûrî ye. Puan carekê tê dayîn, paşê nayê guhertin.',
+  'Puanı Gönder': 'Puanê Bişîne',
+  'Değerlendirmeniz için teşekkür ederiz.': 'Ji bo nirxandina we spas dikin.',
 
   // Profil
   'Bildirim Tercihleri': 'Tercîhên Agahdariyê',

@@ -23,19 +23,7 @@ public class NotificationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private async Task<HttpClient> NewCitizen()
-    {
-        var email = $"{Guid.NewGuid():N}@vatandas.test";
-        await _public.PostAsJsonAsync("/api/citizen/register",
-            new { fullName = "Ali Veli", email, password = Password, privacyNoticeRead = true });
-        var code = Regex.Match(factory.Emails.Sent.Last(m => m.To == email).Body, @"\b\d{6}\b").Value;
-        var session = await Json(await _public.PostAsJsonAsync("/api/citizen/confirm-email",
-            new { email, code, password = Password }));
-        var client = factory.NewClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", session.GetProperty("accessToken").GetString());
-        return client;
-    }
+    private Task<HttpClient> NewCitizen() => factory.SignInCitizenAsync();
 
     /// <summary>Testler aynı veritabanını paylaşır; yalnızca <paramref name="title"/> başlıklılar döner.</summary>
     private static async Task<List<JsonElement>> Find(HttpClient client, string title, string url = Url) =>
@@ -119,7 +107,8 @@ public class NotificationTests(ApiFactory factory) : IClassFixture<ApiFactory>
                      ("cozuldu", "Gizli son"), ("cozuldu", null),
                  })
         {
-            await Json(await staff.PutAsJsonAsync($"/api/admin/requests/{id}", new { status, reply }));
+            await Json(await staff.PutAsync($"/api/admin/requests/{id}",
+                RequestForm.From(new { status, reply })));
         }
 
         async Task<List<JsonElement>> Personal(HttpClient client, string url = Url) =>

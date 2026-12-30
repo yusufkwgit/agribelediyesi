@@ -181,21 +181,34 @@ class _StatCards extends StatelessWidget {
         _StatCard(
           icon: Icons.mark_email_unread_outlined,
           label: 'Yeni talep',
-          value: requests.newCount,
+          value: '${requests.newCount}',
           route: PanelRoutes.requestsWith(RequestStatus.alindi.name),
         ),
         _StatCard(
           icon: Icons.manage_search,
           label: 'İncelenen talep',
-          value: requests.inProgress,
+          value: '${requests.inProgress}',
           route: PanelRoutes.requestsWith(RequestStatus.inceleniyor.name),
+        ),
+        _StatCard(
+          icon: Icons.star_outline,
+          label: switch (requests.satisfaction) {
+            null => 'Henüz puan yok',
+            final value => 'Memnuniyet (${value.count} puan)',
+          },
+          value: switch (requests.satisfaction) {
+            null => '–',
+            final value =>
+              '${value.average.toStringAsFixed(1).replaceFirst('.', ',')} / 5',
+          },
+          route: PanelRoutes.requestsWith(RequestStatus.cozuldu.name),
         ),
       ],
       if (content != null) ...[
         _StatCard(
           icon: Icons.edit_note,
           label: 'Yayın bekleyen taslak',
-          value: content.draftTotal,
+          value: '${content.draftTotal}',
           // En çok taslağı olan bölümü açar.
           route: content.drafts.isEmpty
               ? null
@@ -208,7 +221,7 @@ class _StatCards extends StatelessWidget {
         _StatCard(
           icon: Icons.event_outlined,
           label: 'Yaklaşan etkinlik',
-          value: content.upcomingEvents,
+          value: '${content.upcomingEvents}',
           route: ContentType.events.route,
         ),
       ],
@@ -241,7 +254,7 @@ class _StatCard extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final int value;
+  final String value;
   final String? route;
 
   @override
@@ -269,7 +282,7 @@ class _StatCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$value',
+                  value,
                   style: Theme.of(context).textTheme.headlineLarge,
                 ),
                 Text(label, style: Theme.of(context).textTheme.bodySmall),

@@ -7,6 +7,9 @@ typedef DraftCount = ({AuditModule module, int count});
 typedef DailyCount = ({DateTime date, int count});
 typedef CategoryCount = ({RequestCategory category, int count});
 
+/// 5 üzerinden ortalama ve puan sayısı.
+typedef Satisfaction = ({double average, int count});
+
 /// Ana sayfanın verisi. Kullanıcının yetkisi olmayan bölüm `null` gelir.
 class Dashboard {
   const Dashboard({
@@ -79,6 +82,7 @@ class RequestDashboard {
     required this.inProgress,
     required this.overdue,
     required this.overdueDays,
+    required this.satisfaction,
     required this.daily,
     required this.categories,
   });
@@ -89,6 +93,13 @@ class RequestDashboard {
         inProgress: json['inProgress'] as int,
         overdue: json['overdue'] as int,
         overdueDays: json['overdueDays'] as int,
+        satisfaction: switch (json['satisfaction']) {
+          {'average': final num average, 'count': final int count} => (
+              average: average.toDouble(),
+              count: count,
+            ),
+          _ => null,
+        },
         daily: [
           for (final dynamic day in json['daily'] as List<dynamic>)
             (
@@ -112,6 +123,9 @@ class RequestDashboard {
   /// [overdueDays] günden uzun süredir sonuçlanmayan talepler.
   final int overdue;
   final int overdueDays;
+
+  /// Vatandaşların verdiği bütün puanlar; hiç puan yoksa `null`.
+  final Satisfaction? satisfaction;
 
   /// Son 30 gün, eskiden yeniye.
   final List<DailyCount> daily;

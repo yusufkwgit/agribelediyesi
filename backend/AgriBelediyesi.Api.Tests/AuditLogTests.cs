@@ -141,8 +141,15 @@ public class AuditLogTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var photoId = (await Json(await staff.GetAsync(url))).GetProperty("photos")[0].GetString();
         Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync($"{url}/photos/{photoId}")).StatusCode);
         await Json(await staff.GetAsync(url));
-        await Json(await staff.PutAsJsonAsync(url, new { status = "cozuldu", reply = "Gizli yanıt" }));
-        await Json(await staff.PutAsJsonAsync(url, new { status = "cozuldu", reply = "" }));
+        await Json(await staff.PutAsync(url, RequestForm.From(new { status = "cozuldu", reply = "Gizli yanıt" })));
+        await Json(await staff.PutAsync(url, RequestForm.From(new { status = "cozuldu", reply = "" })));
+        for (var i = 0; i < 2; i++)
+        {
+            await Json(await staff.PutAsync(url,
+                RequestForm.From(new { status = "cozuldu" }, afterPhoto: photo.ToArray())));
+        }
+
+        await Json(await staff.PutAsync(url, RequestForm.From(new { status = "cozuldu", removeAfterPhoto = true })));
 
         // Yalnızca fotoğrafı açan da görüntülemiş sayılır.
         var other = await factory.SignInAsync(AppRoles.Admin);
@@ -150,7 +157,11 @@ public class AuditLogTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var logs = await LogsOf(staff);
         Assert.Equal(
-            [$"Viewed {code}", $"Updated {code} Durum: Alındı → Çözüldü; Yanıt yazıldı", $"Updated {code} Yanıt kaldırıldı"],
+            [
+                $"Viewed {code}", $"Updated {code} Durum: Alındı → Çözüldü; Yanıt yazıldı",
+                $"Updated {code} Yanıt kaldırıldı", $"Updated {code} Sonrası fotoğrafı eklendi",
+                $"Updated {code} Sonrası fotoğrafı değiştirildi", $"Updated {code} Sonrası fotoğrafı kaldırıldı",
+            ],
             Summary(logs));
         Assert.Equal([$"Viewed {code}"], Summary(await LogsOf(other)));
         Assert.DoesNotContain("Gizli", JsonSerializer.Serialize(logs));

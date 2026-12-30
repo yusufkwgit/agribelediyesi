@@ -85,9 +85,15 @@ void main() {
       'reply': null,
       'createdAt': '2026-12-25T09:00:00Z',
       'updatedAt': '2026-12-25T10:00:00Z',
+      'photos': ['f1'],
+      'afterPhoto': 'f2',
+      'rating': 4,
+      'canRate': true,
     });
     expect(item.status, RequestStatus.inceleniyor);
     expect(item.reply, isNull);
+    expect(item.photoIds, ['f1']);
+    expect((item.afterPhotoId, item.rating, item.canRate), ('f2', 4, true));
     expect(item.updatedAt.toUtc(), DateTime.utc(2026, 12, 25, 10));
   });
 

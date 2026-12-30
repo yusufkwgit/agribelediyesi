@@ -26,7 +26,6 @@ class AdminRequest {
     required this.locationNote,
     required this.fullName,
     required this.phone,
-    required this.photoIds,
     required this.videoUrl,
   });
 
@@ -36,7 +35,6 @@ class AdminRequest {
         locationNote: json['locationNote'] as String?,
         fullName: json['fullName'] as String?,
         phone: json['phone'] as String,
-        photoIds: (json['photos'] as List<dynamic>).cast<String>(),
         videoUrl: json['videoUrl'] as String?,
       );
 
@@ -45,7 +43,6 @@ class AdminRequest {
   final String? locationNote;
   final String? fullName;
   final String phone;
-  final List<String> photoIds;
 
   /// Oturum istemeyen, bir saat geçerli bağlantı; video yoksa `null`.
   final String? videoUrl;
@@ -93,15 +90,33 @@ class RequestRepository extends ChangeNotifier {
   Future<Uint8List> fetchPhoto(String id, String photoId) =>
       _session.fetchBytes('$_path/$id/photos/$photoId');
 
+  /// [afterPhoto] varsa kayıtlı "Sonrası" fotoğrafının yerine geçer.
   Future<void> update(
     String id, {
     required RequestStatus status,
     required String reply,
+    Uint8List? afterPhoto,
+    bool removeAfterPhoto = false,
   }) async {
     await _session.send(
       'PUT',
       '$_path/$id',
-      body: {'status': status.name, 'reply': reply},
+      body: FormBody(
+        fields: {
+          'status': status.name,
+          'reply': reply,
+          'removeAfterPhoto': '$removeAfterPhoto',
+        },
+        files: [
+          if (afterPhoto != null)
+            (
+              field: 'afterPhoto',
+              name: 'foto.jpg',
+              length: afterPhoto.length,
+              openRead: () => Stream.value(afterPhoto),
+            ),
+        ],
+      ),
     );
     notifyListeners();
   }

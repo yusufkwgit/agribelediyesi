@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:agri_ortak/agri_ortak.dart';
@@ -32,6 +33,12 @@ abstract interface class WhiteDeskRepository {
 
   /// Talebi gönderir; dönen kayıtta takip kodu bulunur.
   Future<CitizenRequest> submit(NewRequest request);
+
+  /// Çözülen talebe bir kez verilebilen 1–5 arası puan.
+  Future<CitizenRequest> rate(String code, int rating);
+
+  /// Talebin [CitizenRequest] içinde kimliği verilen fotoğrafı.
+  Future<Uint8List> fetchPhoto(String code, String photoId);
 }
 
 /// Talepleri belediye API'sine iletir.
@@ -127,12 +134,45 @@ class ApiWhiteDeskRepository implements WhiteDeskRepository {
   }
 
   Future<CitizenRequest> _fetch(String code) async {
-    final Object? json = await _api.send(
-      'GET',
-      '$_path/${code.replaceAll(_invalidCharacters, '')}',
+    final Object? json = await (await _sender())('GET', _pathOf(code));
+    return CitizenRequest.fromJson(json! as Map<String, dynamic>);
+  }
+
+  @override
+  Future<CitizenRequest> rate(String code, int rating) async {
+    final Object? json = await (await _sender())(
+      'POST',
+      '${_pathOf(code)}/rating',
+      body: {'rating': rating},
     );
     return CitizenRequest.fromJson(json! as Map<String, dynamic>);
   }
+
+  @override
+  Future<Uint8List> fetchPhoto(String code, String photoId) async {
+    final AccountSession? account = _account;
+    final bool isSignedIn = account != null && await account.ensureReady();
+    return (isSignedIn ? account.fetchBytes : _api.fetchBytes)(
+      '${_pathOf(code)}/photos/$photoId',
+    );
+  }
+
+  /// Vatandaşın kendi fotoğrafları yalnızca hesabına açıldığından, giriş
+  /// yapılmışsa talep hesap adına sorgulanır.
+  Future<
+      Future<Object?> Function(
+        String method,
+        String path, {
+        Object? body,
+      })> _sender() async {
+    final AccountSession? account = _account;
+    return account != null && await account.ensureReady()
+        ? account.send
+        : _api.send;
+  }
+
+  static String _pathOf(String code) =>
+      '$_path/${code.replaceAll(_invalidCharacters, '')}';
 
   /// Belediyenin sildiği talep listeyi bozmaz.
   Future<CitizenRequest?> _fetchIfExists(String code) async {
@@ -176,6 +216,9 @@ class MockWhiteDeskRepository implements WhiteDeskRepository {
       reply: null,
       createdAt: DateTime(2026, 9, 12, 11, 40),
       updatedAt: DateTime(2026, 9, 14, 16),
+      photoIds: const ['once'],
+      afterPhotoId: 'sonra',
+      canRate: true,
     ),
   ];
 
@@ -208,4 +251,32 @@ class MockWhiteDeskRepository implements WhiteDeskRepository {
     _requests.add(created);
     return created;
   }
+
+  @override
+  Future<CitizenRequest> rate(String code, int rating) async {
+    final int index =
+        _requests.indexWhere((request) => request.trackingCode == code);
+    final CitizenRequest old = _requests[index];
+    return _requests[index] = CitizenRequest(
+      trackingCode: old.trackingCode,
+      category: old.category,
+      description: old.description,
+      neighborhood: old.neighborhood,
+      status: old.status,
+      reply: old.reply,
+      createdAt: old.createdAt,
+      updatedAt: old.updatedAt,
+      photoIds: old.photoIds,
+      afterPhotoId: old.afterPhotoId,
+      rating: rating,
+    );
+  }
+
+  @override
+  Future<Uint8List> fetchPhoto(String code, String photoId) async => _pixel;
+
+  /// 1×1 PNG.
+  static final Uint8List _pixel = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:agri_ortak/agri_ortak.dart';
 
 import '../../../../shared/providers/loadable_provider.dart';
@@ -61,6 +63,16 @@ class WhiteDeskProvider extends LoadableProvider<List<CitizenRequest>> {
   /// Talebi gönderir; başarısızlıkta [ApiException] atar.
   Future<CitizenRequest> submit(NewRequest request) async =>
       _keep(await _whiteDeskRepository.submit(request), isListed: true);
+
+  /// Çözülen talebi puanlar; başarısızlıkta [ApiException] atar.
+  Future<void> rate(String code, int rating) async {
+    final CitizenRequest request =
+        await _whiteDeskRepository.rate(code, rating);
+    if (_byCode.containsKey(code)) _keep(request);
+  }
+
+  Future<Uint8List> fetchPhoto(String code, String photoId) =>
+      _whiteDeskRepository.fetchPhoto(code, photoId);
 
   CitizenRequest _keep(CitizenRequest request, {bool isListed = false}) {
     if (isListed) _listed.add(request.trackingCode);

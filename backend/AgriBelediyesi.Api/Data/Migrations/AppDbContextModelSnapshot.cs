@@ -447,6 +447,9 @@ namespace AgriBelediyesi.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("Rating")
+                        .HasColumnType("int");
+
                     b.Property<string>("Reply")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");

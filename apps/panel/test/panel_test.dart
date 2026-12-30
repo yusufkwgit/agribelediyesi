@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 class _MemoryStore implements TokenStore {
   _MemoryStore([this.token]);
@@ -61,6 +62,7 @@ class _FakeServer {
   /// Beyaz Masa talepleri; fotoğrafları `/photos/` altından döner.
   final List<Map<String, dynamic>> requests = [];
   final List<Map<String, String>> requestQueries = [];
+  final List<Map<String, String>> requestForms = [];
 
   /// Otobüs hatları; liste ucu durak ve sefer sayılarını hesaplar.
   final List<Map<String, dynamic>> busRoutes = [];
@@ -104,6 +106,9 @@ class _FakeServer {
     if (path == '/api/admin/duty-days/import') {
       dutyImports.add((request.url.queryParameters['save'], request.bodyBytes));
       return _json(dutyImport);
+    }
+    if (request.method == 'PUT' && path.startsWith('/api/admin/requests/')) {
+      return _saveRequest(request);
     }
     final dynamic body = request.body.isEmpty ? null : jsonDecode(request.body);
 
@@ -350,7 +355,23 @@ class _FakeServer {
     final Map<String, dynamic> item =
         requests.firstWhere((item) => item['id'] == path[3]);
     if (path.contains('photos')) return http.Response.bytes(_photo, 200);
-    if (request.method == 'PUT') item.addAll(body as Map<String, dynamic>);
+    return _json(item);
+  }
+
+  http.Response _saveRequest(http.Request request) {
+    final Map<String, String> form = {
+      for (final RegExpMatch part in RegExp(
+        r'name="(\w+)"[^]*?\r\n\r\n([^]*?)\r\n--',
+      ).allMatches(latin1.decode(request.bodyBytes)))
+        part[1]!: part[2]!,
+    };
+    requestForms.add(form);
+    final Map<String, dynamic> item = requests
+        .firstWhere((item) => item['id'] == request.url.pathSegments.last);
+    item['status'] = form['status'];
+    item['reply'] = utf8.decode(latin1.encode(form['reply']!));
+    if (form['removeAfterPhoto'] == 'true') item['afterPhoto'] = null;
+    if (form.containsKey('afterPhoto')) item['afterPhoto'] = 'sonrasi';
     return _json(item);
   }
 
@@ -477,6 +498,9 @@ void main() {
     });
   });
 
+  final List<ImageSource> pickSources = [];
+  bool isCameraBroken = false;
+
   Future<void> pumpPanel(
     WidgetTester tester, {
     String? token,
@@ -493,7 +517,13 @@ void main() {
       PanelApp(
         themeMode: themeMode,
         session: server.session(_MemoryStore(token)),
-        pickImage: () async => image,
+        pickImage: (source) async {
+          pickSources.add(source);
+          if (isCameraBroken && source == ImageSource.camera) {
+            throw Exception('kamera yok');
+          }
+          return image;
+        },
         pickSheet: () async =>
             sheet == null ? null : (name: 'ocak.xlsx', bytes: sheet),
       ),
@@ -1217,6 +1247,8 @@ void main() {
           'hasVideo': hasFiles,
           'photos': hasFiles ? ['f1', 'f2'] : <String>[],
           'videoUrl': hasFiles ? '/api/requests/video/anahtar' : null,
+          'afterPhoto': null,
+          'rating': null,
           'status': 'alindi',
           'reply': null,
           'createdAt': '2026-12-20T10:00:00Z',
@@ -1270,6 +1302,91 @@ void main() {
       expect(find.text('1 talep'), findsOneWidget);
       expect(find.text('Lamba 2 yanmıyor'), findsNothing);
     });
+
+    testWidgets('çözülen talebe sonrası fotoğrafı eklenir ve kaldırılır', (
+      tester,
+    ) async {
+      server.roles = ['BeyazMasa'];
+      server.requests.add({...request(1), 'rating': 4});
+      await pumpPanel(
+        tester,
+        token: 'r0',
+        size: const Size(1280, 1600),
+        image: _FakeServer._photo,
+      );
+      Future<void> open() => tap(tester, find.text('Lamba 1 yanmıyor'));
+
+      await tap(tester, find.text('Beyaz Masa'));
+      await open();
+      expect(find.text('4 / 5'), findsOneWidget);
+      expect(find.text('Görsel seç'), findsNothing);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Çözüldü'));
+      await tap(tester, find.text('Görsel seç'));
+      expect(find.bySemanticsLabel('Seçili görsel'), findsOneWidget);
+
+      // Durum geri alınırsa seçilen fotoğraf gönderilmez.
+      await tap(tester, find.widgetWithText(ChoiceChip, 'İnceleniyor'));
+      await tap(tester, find.text('Kaydet'));
+      expect(server.requestForms.last.keys, isNot(contains('afterPhoto')));
+
+      await open();
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Çözüldü'));
+      await tap(tester, find.text('Görsel seç'));
+      await tap(tester, find.text('Kaydet'));
+      expect(
+        server.requestForms.last['afterPhoto'],
+        latin1.decode(_FakeServer._photo),
+      );
+
+      await open();
+      expect(find.byTooltip('Büyüt'), findsOneWidget);
+      await tap(tester, find.text('Fotoğrafı kaldır'));
+      expect(find.byTooltip('Büyüt'), findsNothing);
+      await tap(tester, find.text('Kaydet'));
+      expect(server.requests.single['afterPhoto'], isNull);
+    });
+
+    testWidgets('sonrası fotoğrafı telefonda kamerayla çekilir', (
+      tester,
+    ) async {
+      server.roles = ['BeyazMasa'];
+      server.requests.add({...request(1), 'status': 'cozuldu'});
+      await pumpPanel(
+        tester,
+        token: 'r0',
+        size: const Size(360, 1800),
+        image: _FakeServer._photo,
+      );
+      GoRouter.of(tester.element(find.byType(Scaffold).first))
+          .go('/beyaz-masa/t1');
+      await tester.pumpAndSettle();
+
+      isCameraBroken = true;
+      await tap(tester, find.text('Fotoğraf çek'));
+      expect(find.textContaining('Kamera açılamadı.'), findsOneWidget);
+      isCameraBroken = false;
+
+      pickSources.clear();
+      await tap(tester, find.text('Fotoğraf çek'));
+      expect(pickSources, [ImageSource.camera]);
+      expect(find.bySemanticsLabel('Seçili görsel'), findsOneWidget);
+      await tap(tester, find.text('Kaydet'));
+      expect(server.requests.single['afterPhoto'], 'sonrasi');
+    });
+
+    testWidgets(
+      'bilgisayarda kamera düğmesi görünmez',
+      (tester) async {
+        server.roles = ['BeyazMasa'];
+        server.requests.add({...request(1), 'status': 'cozuldu'});
+        await pumpPanel(tester, token: 'r0', size: const Size(1280, 1600));
+        await tap(tester, find.text('Beyaz Masa'));
+        await tap(tester, find.text('Lamba 1 yanmıyor'));
+        expect(find.text('Görsel seç'), findsOneWidget);
+        expect(find.text('Fotoğraf çek'), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
 
     testWidgets('liste sayfa sayfa yüklenir ve aranır', (tester) async {
       server.roles = ['Yonetici'];
@@ -1387,6 +1504,7 @@ void main() {
           'inProgress': 4,
           'overdue': 2,
           'overdueDays': 7,
+          'satisfaction': {'average': 4.25, 'count': 12},
           'daily': [
             for (int i = 29; i >= 0; i--)
               {'date': day(-i), 'count': i == 3 ? 9 : 0},
@@ -1424,6 +1542,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('8 haber taslakta bekliyor'), findsOneWidget);
+      expect(find.text('4,3 / 5'), findsOneWidget);
+      expect(
+        find.text('Memnuniyet (12 puan)'),
+        findsOneWidget,
+      );
       expect(find.text('6 başvuru rehberi taslakta bekliyor'), findsOneWidget);
       expect(find.text('Son 30 günde gelen talepler: 9'), findsOneWidget);
       expect(
@@ -1449,6 +1572,7 @@ void main() {
         for (final String text in [
           'Yeni talep',
           'İncelenen talep',
+          'Memnuniyet (12 puan)',
           'Yayın bekleyen taslak',
           'Yaklaşan etkinlik',
           'Dikkat gerekenler',

@@ -62,6 +62,10 @@ public class DashboardController(
             .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var overdue = await db.Requests.CountAsync(CitizenRequest.IsOverdue(now), ct);
 
+        var rated = db.Requests.Where(r => r.Rating != null);
+        var ratingCount = await rated.CountAsync(ct);
+        var average = await rated.AverageAsync(r => (double?)r.Rating, ct);
+
         var firstDay = TurkeyTime.DateOf(now).AddDays(1 - ChartDays);
         var start = TurkeyTime.ToUtc(firstDay, TimeOnly.MinValue);
         var recent = db.Requests.Where(r => r.CreatedAt >= start);
@@ -76,6 +80,7 @@ public class DashboardController(
             open.GetValueOrDefault(RequestStatus.Inceleniyor),
             overdue,
             CitizenRequest.OverdueDays,
+            average is null ? null : new Satisfaction(average.Value, ratingCount),
             Enumerable.Range(0, ChartDays)
                 .Select(day => new DailyCount(firstDay.AddDays(day), daily.GetValueOrDefault(day))).ToList(),
             categories.OrderByDescending(c => c.Count).ThenBy(c => c.Key)

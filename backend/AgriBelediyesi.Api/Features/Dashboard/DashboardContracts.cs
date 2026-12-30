@@ -18,10 +18,13 @@ public record DraftCount(AuditModule Module, int Count);
 /// <summary>Yalnızca sayılar; vatandaşın bilgileri ve talep metni yer almaz.</summary>
 /// <param name="Overdue"><paramref name="OverdueDays"/> günden uzun süredir sonuçlanmayan talepler.</param>
 /// <param name="Daily">Bugün dahil son 30 gün, eskiden yeniye; talepsiz günler sıfırdır.</param>
+/// <param name="Satisfaction">Bütün puanların ortalaması; hiç puan yoksa <c>null</c>.</param>
 /// <param name="Categories">Aynı 30 günün konulara dağılımı, çoktan aza.</param>
 public record RequestDashboard(
-    int New, int InProgress, int Overdue, int OverdueDays, IReadOnlyList<DailyCount> Daily,
-    IReadOnlyList<CategoryCount> Categories);
+    int New, int InProgress, int Overdue, int OverdueDays, Satisfaction? Satisfaction,
+    IReadOnlyList<DailyCount> Daily, IReadOnlyList<CategoryCount> Categories);
+
+public record Satisfaction(double Average, int Count);
 
 public record DailyCount(DateOnly Date, int Count);
 

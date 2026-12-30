@@ -28,7 +28,7 @@ enum RequestStatus {
   final String label;
 }
 
-/// Takip koduyla sorgulanan talep. İletişim bilgisi ve fotoğraf içermez.
+/// Beyaz Masa talebi. İletişim bilgisi içermez.
 class CitizenRequest {
   const CitizenRequest({
     required this.trackingCode,
@@ -39,6 +39,10 @@ class CitizenRequest {
     required this.reply,
     required this.createdAt,
     required this.updatedAt,
+    this.photoIds = const [],
+    this.afterPhotoId,
+    this.rating,
+    this.canRate = false,
   });
 
   factory CitizenRequest.fromJson(Map<String, dynamic> json) => CitizenRequest(
@@ -50,6 +54,10 @@ class CitizenRequest {
         reply: json['reply'] as String?,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
         updatedAt: DateTime.parse(json['updatedAt'] as String).toLocal(),
+        photoIds: (json['photos'] as List<dynamic>? ?? []).cast<String>(),
+        afterPhotoId: json['afterPhoto'] as String?,
+        rating: json['rating'] as int?,
+        canRate: json['canRate'] as bool? ?? false,
       );
 
   /// Örnek: `BM-7K3QX-9TMWA`
@@ -63,4 +71,17 @@ class CitizenRequest {
   final String? reply;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Vatandaşın fotoğrafları. Yalnızca talebi gönderen hesaba ve personele
+  /// verilir; takip koduyla soran başkasına boş gelir.
+  final List<String> photoIds;
+
+  /// Belediyenin çözülen talebe eklediği "Sonrası" fotoğrafı.
+  final String? afterPhotoId;
+
+  /// Vatandaşın 1–5 arası memnuniyet puanı; verilmemişse `null`.
+  final int? rating;
+
+  /// Soran kişi şu anda puan verebilir.
+  final bool canRate;
 }

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:agri_belediyesi/app/app.dart';
+import 'package:agri_belediyesi/features/account/data/account_session.dart';
+import 'package:agri_belediyesi/features/account/data/citizen_token_store.dart';
 import 'package:agri_belediyesi/features/city_guide/data/models/city_guide.dart';
 import 'package:agri_belediyesi/features/city_guide/data/models/city_place.dart';
 import 'package:agri_belediyesi/features/city_guide/data/repositories/city_guide_repository.dart';
@@ -33,9 +35,25 @@ class _FakeApi extends ApiClient {
   final Map<String, Map<String, dynamic>> requests = {};
   final List<FormBody> submitted = [];
   bool isOffline = false;
+  String? lastToken;
 
-  void add(String code, {String status = 'alindi', String? reply}) =>
+  /// Fotoğraf uçlarının ilk isteği başarısız olur.
+  bool isPhotoBroken = false;
+  final List<(String, String?)> photoRequests = [];
+
+  void add(
+    String code, {
+    String status = 'alindi',
+    String? reply,
+    List<String> photos = const [],
+    String? afterPhoto,
+    bool canRate = false,
+  }) =>
       requests[code] = {
+        'photos': photos,
+        'afterPhoto': afterPhoto,
+        'rating': null,
+        'canRate': canRate,
         'trackingCode': code,
         'category': 'cleaning',
         'description': 'Çöp konteyneri dolu.',
@@ -55,6 +73,23 @@ class _FakeApi extends ApiClient {
     String? accessToken,
   }) async {
     if (isOffline) throw const ApiException('Sunucuya ulaşılamadı.');
+    lastToken = accessToken;
+    if (path.endsWith('/rating')) {
+      final Map<String, dynamic> request = requests[path.split('/')[3]]!;
+      if (request['rating'] != null) {
+        throw const ApiException('Zaten puanlandı.', statusCode: 409);
+      }
+      return request
+        ..['rating'] = (body! as Map<String, Object?>)['rating']
+        ..['canRate'] = false;
+    }
+    if (path == '/api/citizen/refresh') {
+      return {
+        'accessToken': 'a1',
+        'refreshToken': 'r1',
+        'user': {'email': 'ali@vatandas.test', 'fullName': 'Ali'},
+      };
+    }
     if (method == 'POST') {
       submitted.add(body! as FormBody);
       add('BM-AAAAA-22222');
@@ -65,6 +100,16 @@ class _FakeApi extends ApiClient {
           'Bu koda ait talep bulunamadı.',
           statusCode: 404,
         ));
+  }
+
+  @override
+  Future<Uint8List> fetchBytes(String path, {String? accessToken}) async {
+    photoRequests.add((path, accessToken));
+    if (isPhotoBroken) {
+      isPhotoBroken = false;
+      throw const ApiException('Sunucuya ulaşılamadı.');
+    }
+    return _photo;
   }
 }
 
@@ -149,6 +194,95 @@ Future<void> track(WidgetTester tester, String code) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('önce ve sonra fotoğrafı yan yana görünür, büyür', (
+    tester,
+  ) async {
+    final _FakeApi api = _FakeApi()
+      ..isPhotoBroken = true
+      ..add(
+        'BM-BBBBB-22222',
+        status: 'cozuldu',
+        photos: ['f1', 'f2'],
+        afterPhoto: 'f3',
+      );
+    await openTab(tester, repository: ApiWhiteDeskRepository(api));
+    await track(tester, 'BM-BBBBB-22222');
+    expect(find.text('Öncesi ve Sonrası'), findsOneWidget);
+    expect(find.text('Öncesi'), findsNWidgets(2));
+    final Offset before = tester.getTopLeft(find.text('Öncesi').first);
+    final Offset after = tester.getTopLeft(find.text('Sonrası'));
+    expect(after.dy, before.dy);
+    expect(after.dx, greaterThan(before.dx));
+
+    expect(find.byTooltip('Büyüt'), findsNWidgets(2));
+    await tester.tap(find.textContaining('Fotoğraf yüklenemedi.'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Büyüt'), findsNWidgets(3));
+
+    // Kendiliğinden yenilenen sayfa fotoğrafları yeniden indirmez.
+    final int count = api.photoRequests.length;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(api.photoRequests, hasLength(count));
+
+    await tester.tap(find.byTooltip('Büyüt').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.tap(find.byTooltip('Kapat'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
+  });
+
+  testWidgets('çözülen talep bir kez puanlanır', (tester) async {
+    final _FakeApi api = _FakeApi()
+      ..add('BM-BBBBB-22222', status: 'cozuldu', canRate: true);
+    await openTab(tester, repository: ApiWhiteDeskRepository(api));
+    await track(tester, 'BM-BBBBB-22222');
+    final Finder send = find.widgetWithText(FilledButton, 'Puanı Gönder');
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+
+    await tester.tap(find.byTooltip('4 yıldız'));
+    await tester.pumpAndSettle();
+    api.isOffline = true;
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Sunucuya ulaşılamadı.'), findsWidgets);
+    expect(find.byIcon(Icons.star), findsNWidgets(4));
+
+    api.isOffline = false;
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(api.requests['BM-BBBBB-22222']!['rating'], 4);
+    expect(find.textContaining('teşekkür ederiz'), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsNWidgets(4));
+    expect(send, findsNothing);
+  });
+
+  testWidgets('sonuçlanmamış talepte puan ve sonrası görünmez', (tester) async {
+    final _FakeApi api = _FakeApi()..add('BM-BBBBB-22222', photos: ['f1']);
+    await openTab(tester, repository: ApiWhiteDeskRepository(api));
+    await track(tester, 'BM-BBBBB-22222');
+    expect(find.text('Gönderdiğiniz Fotoğraflar'), findsOneWidget);
+    expect(find.text('Sonrası'), findsNothing);
+    expect(find.text('Değerlendirme'), findsNothing);
+  });
+
+  test('giriş yapan vatandaş talebini ve fotoğrafını hesabıyla ister',
+      () async {
+    final _FakeApi api = _FakeApi()..add('BM-BBBBB-22222', photos: ['f1']);
+    final AccountSession account =
+        AccountSession(api: api, tokenStore: MemoryTokenStore('r0'));
+    final ApiWhiteDeskRepository repository =
+        ApiWhiteDeskRepository(api, account: account);
+    await repository.track('BM-BBBBB-22222', remember: false);
+    expect(api.lastToken, 'a1');
+    await repository.fetchPhoto('BM-BBBBB-22222', 'f1');
+    expect(
+      api.photoRequests.single,
+      ('/api/requests/BM-BBBBB-22222/photos/f1', 'a1'),
+    );
+  });
 
   testWidgets('sekme hatları ve talepleri, detay yanıtı gösterir', (
     tester,

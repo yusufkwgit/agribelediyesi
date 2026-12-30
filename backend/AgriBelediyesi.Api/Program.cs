@@ -108,6 +108,8 @@ builder.Services.AddRateLimiter(options =>
     AddPerMinute(CitizenAccountController.RateLimit, "RateLimit:CitizenAccountPerMinute", 60);
     AddPerMinute(RequestsController.CreateRateLimit, "RateLimit:RequestsPerMinute", 10);
     AddPerMinute(RequestsController.TrackRateLimit, "RateLimit:TrackingPerMinute", 120);
+    // Tek talepte altı fotoğraf olabilir; kod ve fotoğraf kimliği birlikte gerektiğinden denenerek bulunamaz.
+    AddPerMinute(RequestsController.PhotoRateLimit, "RateLimit:RequestPhotosPerMinute", 600);
 
     // Her IP adresi için ayrı sayılır. Mobil operatörlerde birçok kişi aynı adresi
     // paylaştığından vatandaş uçlarının sınırı geniştir.

@@ -3,7 +3,7 @@ using AgriBelediyesi.Api.Features.Images;
 
 namespace AgriBelediyesi.Api.Features.Requests;
 
-/// <summary>Vatandaşın talebe eklediği dosyaları denetleyip özel klasöre yazar.</summary>
+/// <summary>Talebe eklenen dosyaları denetleyip özel klasöre yazar.</summary>
 public class RequestFiles(ImageStore images)
 {
     public const int MaxPhotos = 5;

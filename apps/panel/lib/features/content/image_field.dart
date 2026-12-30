@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
-/// Cihazdan görsel seçer; vazgeçilirse `null` döner. Testlerde değiştirilir.
-typedef ImagePick = Future<Uint8List?> Function();
+/// Galeriden veya kameradan görsel alır; vazgeçilirse `null` döner. Testlerde
+/// değiştirilir.
+typedef ImagePick = Future<Uint8List?> Function(ImageSource source);
 
-Future<Uint8List?> pickImageFromDevice() async {
+Future<Uint8List?> pickImageFromDevice(ImageSource source) async {
   // Yüklemeyi hızlandırmak için küçültülür; son boyutu sunucu belirler.
   final XFile? file = await ImagePicker().pickImage(
-    source: ImageSource.gallery,
+    source: source,
     maxWidth: 2000,
     maxHeight: 2000,
     imageQuality: 90,
@@ -25,6 +26,7 @@ class ImageField extends StatelessWidget {
     required this.image,
     required this.onPicked,
     required this.onRemoved,
+    this.allowsCamera = false,
   });
 
   /// Seçili veya kayıtlı görsel.
@@ -32,14 +34,29 @@ class ImageField extends StatelessWidget {
   final ValueChanged<Uint8List> onPicked;
   final VoidCallback onRemoved;
 
-  Future<void> _pick(BuildContext context) async {
+  /// Telefon ve tablette fotoğraf çekme düğmesi de gösterilir.
+  final bool allowsCamera;
+
+  // Tarayıcıda da cihazın türünü verir; masaüstünde kamera uygulaması yoktur.
+  static bool get _hasCamera => switch (defaultTargetPlatform) {
+        TargetPlatform.android || TargetPlatform.iOS => true,
+        _ => false,
+      };
+
+  Future<void> _pick(BuildContext context, ImageSource source) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
-      final Uint8List? bytes = await context.read<ImagePick>()();
+      final Uint8List? bytes = await context.read<ImagePick>()(source);
       if (bytes != null) onPicked(bytes);
     } on Exception {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Görsel seçilemedi.')),
+        SnackBar(
+          content: Text(
+            source == ImageSource.camera
+                ? 'Kamera açılamadı. Fotoğrafı galeriden seçebilirsiniz.'
+                : 'Görsel seçilemedi.',
+          ),
+        ),
       );
     }
   }
@@ -76,10 +93,17 @@ class ImageField extends StatelessWidget {
         ],
         Wrap(
           spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (allowsCamera && _hasCamera)
+              OutlinedButton.icon(
+                onPressed: () => _pick(context, ImageSource.camera),
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: const Text('Fotoğraf çek'),
+              ),
             OutlinedButton.icon(
-              onPressed: () => _pick(context),
+              onPressed: () => _pick(context, ImageSource.gallery),
               icon: const Icon(Icons.image_outlined, size: 18),
               label: Text(image == null ? 'Görsel seç' : 'Görseli değiştir'),
             ),

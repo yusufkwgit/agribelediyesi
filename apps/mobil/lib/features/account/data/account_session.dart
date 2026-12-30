@@ -158,14 +158,23 @@ class AccountSession extends ChangeNotifier {
     String path, {
     Map<String, String>? query,
     Object? body,
-  }) async {
-    Future<Object?> request() => _api.send(
+  }) =>
+      _authorized(
+        () => _api.send(
           method,
           path,
           query: query,
           body: body,
           accessToken: _accessToken,
-        );
+        ),
+      );
+
+  /// Yalnızca giriş yapan vatandaşa açık bir dosyayı indirir.
+  Future<Uint8List> fetchBytes(String path) =>
+      _authorized(() => _api.fetchBytes(path, accessToken: _accessToken));
+
+  /// Süresi dolan token'ı yenileyip isteği bir kez tekrarlar.
+  Future<T> _authorized<T>(Future<T> Function() request) async {
     final String? token = _accessToken;
     try {
       return await request();
