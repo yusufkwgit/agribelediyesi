@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/list_status.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -45,7 +46,7 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
     final List<CitizenRequest> requests = provider.requests;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Beyaz Masa')),
+      appBar: AppBar(title: Text(context.tr('Beyaz Masa'))),
       body: RefreshIndicator(
         onRefresh: provider.load,
         child: ListView(
@@ -66,7 +67,8 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              "Can güvenliğini ilgilendiren acil durumlarda 112'yi arayın.",
+              context.tr(
+                  "Can güvenliğini ilgilendiren acil durumlarda 112'yi arayın."),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -75,10 +77,10 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
               onPressed: () => context.push(AppRoutes.whiteDeskNew),
               style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
               icon: const Icon(Icons.edit_note),
-              label: const Text('Yeni Talep Oluştur'),
+              label: Text(context.tr('Yeni Talep Oluştur')),
             ),
             const SizedBox(height: AppSpacing.xl),
-            const SectionHeader(title: 'Taleplerim'),
+            SectionHeader(title: context.tr('Taleplerim')),
             const SizedBox(height: AppSpacing.md),
             if (context.watch<AccountSession>().status
                 case final AccountStatus status
@@ -86,10 +88,12 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
                     status == AccountStatus.signedIn) ...[
               Text(
                 status == AccountStatus.signedIn
-                    ? 'Hesabınızla gönderdiğiniz talepler. Giriş yapmadan '
-                        'gönderdiklerinizi takip koduyla sorgulayabilirsiniz.'
-                    : 'Talepleriniz bu cihazda izlenir. Giriş yaparsanız yeni '
-                        'talepleriniz hesabınızda saklanır.',
+                    ? context.tr(
+                        'Hesabınızla gönderdiğiniz talepler. Giriş yapmadan '
+                        'gönderdiklerinizi takip koduyla sorgulayabilirsiniz.')
+                    : context.tr(
+                        'Talepleriniz bu cihazda izlenir. Giriş yaparsanız yeni '
+                        'talepleriniz hesabınızda saklanır.'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -98,7 +102,7 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
               ListStatus(
                 isLoading: provider.isLoading,
                 errorMessage: provider.errorMessage,
-                emptyMessage: 'Henüz talebiniz bulunmuyor.',
+                emptyMessage: context.tr('Henüz talebiniz bulunmuyor.'),
                 onRetry: provider.load,
               ),
             for (final CitizenRequest item in requests)
@@ -107,7 +111,7 @@ class _WhiteDeskPageState extends State<WhiteDeskPage> {
                 child: RequestTile(request: item),
               ),
             const SizedBox(height: AppSpacing.xl),
-            const SectionHeader(title: 'Takip Koduyla Sorgula'),
+            SectionHeader(title: context.tr('Takip Koduyla Sorgula')),
             const SizedBox(height: AppSpacing.md),
             const _TrackingForm(),
           ],
@@ -140,7 +144,7 @@ class _TrackingFormState extends State<_TrackingForm> {
     if (_isLoading) return;
     final String code = _code.text.trim();
     if (code.isEmpty) {
-      setState(() => _error = 'Takip kodunu yazın.');
+      setState(() => _error = context.tr('Takip kodunu yazın.'));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -185,7 +189,7 @@ class _TrackingFormState extends State<_TrackingForm> {
         FilledButton(
           onPressed: _isLoading ? null : _track,
           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-          child: const Text('Sorgula'),
+          child: Text(context.tr('Sorgula')),
         ),
       ],
     );

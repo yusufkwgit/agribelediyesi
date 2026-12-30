@@ -68,6 +68,12 @@ class _FakeServer {
   /// Başvuru rehberleri.
   final List<Map<String, dynamic>> guides = [];
 
+  /// Mahalle durumu uçlarına giden yazma istekleri.
+  final List<Map<String, dynamic>> roadSaves = [];
+
+  /// Su kesintisi ve kış uyarıları.
+  final List<Map<String, dynamic>> notices = [];
+
   /// İşlem kayıtları, en yeni önce; sayfa başına iki kayıt döner.
   final List<Map<String, dynamic>> auditLogs = [];
   final List<Map<String, String>> auditQueries = [];
@@ -180,6 +186,10 @@ class _FakeServer {
 
     if (path.startsWith('/api/admin/requests')) return _requests(request, body);
 
+    if (path.startsWith('/api/admin/neighborhoods')) {
+      return _neighborhoods(request, body);
+    }
+
     if (path.startsWith('/api/admin/bus-routes')) {
       return _busRoutes(request, body);
     }
@@ -254,6 +264,53 @@ class _FakeServer {
         busRoutes.firstWhere((route) => route['id'] == id);
     if (request.method == 'PUT') route.addAll(body as Map<String, dynamic>);
     return _json(route);
+  }
+
+  http.Response _neighborhoods(http.Request request, dynamic body) {
+    final String id = request.url.pathSegments.last;
+    if (id == 'roads') {
+      if (request.method == 'PUT') roadSaves.add(body as Map<String, dynamic>);
+      return _json([
+        for (final String name in ['Fatih Mahallesi', 'Gazi Mahallesi'])
+          {
+            'neighborhood': name,
+            'isExpired': false,
+            'road': switch (roadSaves
+                .where((save) => (save['neighborhoods'] as List).contains(name))
+                .lastOrNull) {
+              {'state': final String state, 'note': final Object? note} => {
+                  'neighborhood': name,
+                  'state': state,
+                  'note': note,
+                  'updatedAt': '2026-12-20T10:00:00Z',
+                  'validUntil': '2026-12-20T22:00:00Z',
+                },
+              _ => null,
+            },
+          },
+      ]);
+    }
+    if (request.method == 'DELETE') {
+      notices.removeWhere((item) => item['id'] == id);
+      return http.Response('', 204);
+    }
+    if (request.method == 'GET') {
+      return _json(
+        id == 'notices'
+            ? notices
+            : notices.firstWhere((item) => item['id'] == id),
+      );
+    }
+    final Map<String, dynamic> saved = {
+      ...body as Map<String, dynamic>,
+      'id': request.method == 'POST' ? 'n1' : id,
+      'visibleUntil': body['endsAt'],
+      'updatedAt': '2026-12-20T10:00:00Z',
+    };
+    notices
+      ..removeWhere((item) => item['id'] == saved['id'])
+      ..add(saved);
+    return _json(saved);
   }
 
   http.Response _guides(http.Request request, dynamic body) {
@@ -929,6 +986,82 @@ void main() {
     await tap(tester, find.byTooltip('Sil'));
     await tap(tester, find.widgetWithText(FilledButton, 'Sil'));
     expect(server.items, isEmpty);
+  });
+
+  testWidgets('seçilen mahallelerin yol durumu değişir ve kaldırılır', (
+    tester,
+  ) async {
+    await pumpPanel(tester, token: 'r0', size: const Size(1280, 1000));
+    await tap(tester, find.text('Mahalle Durumu'));
+    expect(find.text('Durum girilmemiş'), findsNWidgets(2));
+    // Mahalle seçilmeden durum verilemez.
+    await tap(tester, find.text('Yol kapalı'));
+    expect(server.roadSaves, isEmpty);
+
+    await tap(tester, find.text('Tümünü seç'));
+    expect(find.text('2 mahalle seçildi'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), ' Buzlanma var ');
+    await tap(tester, find.text('Yol kapalı'));
+    expect(server.roadSaves.single, {
+      'neighborhoods': ['Fatih Mahallesi', 'Gazi Mahallesi'],
+      'state': 'closed',
+      'note': 'Buzlanma var',
+    });
+    expect(
+      find.text('Yol kapalı · 20 Aralık 2026 · 13:00 · Buzlanma var'),
+      findsNWidgets(2),
+    );
+    expect(find.text('Tümünü seç'), findsOneWidget);
+
+    await tap(tester, find.text('Gazi Mahallesi'));
+    await tap(tester, find.text('Durumu kaldır'));
+    expect(server.roadSaves.last['neighborhoods'], ['Gazi Mahallesi']);
+    expect(server.roadSaves.last['state'], isNull);
+    expect(find.text('Durum girilmemiş'), findsOneWidget);
+  });
+
+  testWidgets('su kesintisi eklenir, uyarıya çevrilir ve silinir', (
+    tester,
+  ) async {
+    await pumpPanel(tester, token: 'r0', size: const Size(1280, 1200));
+    await tap(tester, find.text('Mahalle Durumu'));
+    await tap(tester, find.text('Kesinti ve uyarı'));
+    await tap(tester, find.text('Yeni kesinti / uyarı'));
+    await tap(tester, find.text('Kaydet'));
+    expect(find.text('Bu alan zorunludur.'), findsOneWidget);
+    expect(find.text('Bitiş zamanını seçin.'), findsOneWidget);
+    expect(find.text('En az bir mahalle seçin.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), 'Ana hat arızası');
+    await tap(tester, find.text('Tahmini bitiş'));
+    for (int i = 0; i < 2; i++) {
+      await tap(tester, find.widgetWithText(TextButton, 'Tamam'));
+    }
+    await tap(tester, find.text('Fatih Mahallesi'));
+    await tap(tester, find.text('Kaydet'));
+    final Map<String, dynamic> saved = server.notices.single;
+    expect(saved['kind'], 'waterCut');
+    expect(saved['isCityWide'], isFalse);
+    expect(saved['neighborhoods'], ['Fatih Mahallesi']);
+    expect(
+      DateTime.parse(saved['endsAt'] as String)
+          .difference(DateTime.parse(saved['startsAt'] as String)),
+      const Duration(hours: 4),
+    );
+    expect(find.text('Su kesintisi · Fatih Mahallesi'), findsOneWidget);
+    expect(find.text('Yayında'), findsOneWidget);
+
+    await tap(tester, find.text('Ana hat arızası'));
+    await tap(tester, find.text('Kış uyarısı'));
+    await tap(tester, find.byType(Switch));
+    await tap(tester, find.text('Kaydet'));
+    expect(server.notices.single['kind'], 'winter');
+    expect(server.notices.single['neighborhoods'], isEmpty);
+    expect(find.text('Kış uyarısı · Bütün şehir'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Sil'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Sil'));
+    expect(server.notices, isEmpty);
   });
 
   testWidgets('eczane kaydedilir ve güne nöbetçi seçilir', (tester) async {

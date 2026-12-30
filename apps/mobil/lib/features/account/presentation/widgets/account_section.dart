@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
@@ -19,37 +20,37 @@ class AccountSection extends StatelessWidget {
     final AccountSession account = context.watch<AccountSession>();
 
     return switch (account.status) {
-      AccountStatus.restoring => const _Card(
-          title: 'Hesabınız açılıyor...',
-          text: 'Lütfen bekleyin.',
+      AccountStatus.restoring => _Card(
+          title: context.tr('Hesabınız açılıyor...'),
+          text: context.tr('Lütfen bekleyin.'),
         ),
       AccountStatus.unreachable => _Card(
-          title: 'Hesabınıza ulaşılamadı',
-          text: 'Bağlantınızı kontrol edip yeniden deneyin.',
+          title: context.tr('Hesabınıza ulaşılamadı'),
+          text: context.tr('Bağlantınızı kontrol edip yeniden deneyin.'),
           actions: [
             OutlinedButton(
               onPressed: account.restore,
-              child: const Text('Yeniden dene'),
+              child: Text(context.tr('Yeniden dene')),
             ),
             TextButton(
               onPressed: account.logout,
-              child: const Text('Çıkış yap'),
+              child: Text(context.tr('Çıkış yap')),
             ),
           ],
         ),
       AccountStatus.signedOut => _Card(
-          title: 'Misafir Kullanıcı',
-          text: 'Uygulamanın bütün bölümlerini giriş yapmadan '
+          title: context.tr('Misafir Kullanıcı'),
+          text: context.tr('Uygulamanın bütün bölümlerini giriş yapmadan '
               'kullanabilirsiniz. Giriş yaparsanız Beyaz Masa talepleriniz '
-              'hesabınızda saklanır.',
+              'hesabınızda saklanır.'),
           actions: [
             FilledButton(
               onPressed: () => context.push(AppRoutes.login),
-              child: const Text('Giriş Yap'),
+              child: Text(context.tr('Giriş Yap')),
             ),
             OutlinedButton(
               onPressed: () => context.push(AppRoutes.register),
-              child: const Text('Kayıt Ol'),
+              child: Text(context.tr('Kayıt Ol')),
             ),
           ],
         ),
@@ -118,8 +119,10 @@ class _SignedIn extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppLanguage language = context.language;
     await context.read<AccountSession>().logout();
-    messenger.showSnackBar(const SnackBar(content: Text('Çıkış yapıldı.')));
+    messenger
+        .showSnackBar(SnackBar(content: Text(language.tr('Çıkış yapıldı.'))));
   }
 
   @override
@@ -130,7 +133,7 @@ class _SignedIn extends StatelessWidget {
         for (final (IconData icon, String title, VoidCallback onTap) in [
           (
             Icons.edit_outlined,
-            'Adımı Düzenle',
+            context.tr('Adımı Düzenle'),
             () => showDialog<void>(
                   context: context,
                   builder: (_) => _NameDialog(name: user.fullName),
@@ -138,13 +141,13 @@ class _SignedIn extends StatelessWidget {
           ),
           (
             Icons.lock_outline,
-            'Şifre Değiştir',
+            context.tr('Şifre Değiştir'),
             () => context.push(AppRoutes.changePassword),
           ),
-          (Icons.logout, 'Çıkış Yap', () => _logout(context)),
+          (Icons.logout, context.tr('Çıkış Yap'), () => _logout(context)),
           (
             Icons.delete_outline,
-            'Hesabı Sil',
+            context.tr('Hesabı Sil'),
             () => context.push(AppRoutes.deleteAccount),
           ),
         ]) ...[
@@ -183,10 +186,10 @@ class _NameDialogState extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Adımı Düzenle'),
+      title: Text(context.tr('Adımı Düzenle')),
       scrollable: true,
       content: AccountForm(
-        submitLabel: 'Kaydet',
+        submitLabel: context.tr('Kaydet'),
         onSubmit: _save,
         fields: [
           TextFormField(
@@ -194,8 +197,8 @@ class _NameDialogState extends State<_NameDialog> {
             controller: _name,
             maxLength: 150,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Ad soyad',
+            decoration: InputDecoration(
+              labelText: context.tr('Ad soyad'),
               counterText: '',
             ),
             validator: AccountValidators.name,
@@ -205,7 +208,7 @@ class _NameDialogState extends State<_NameDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Vazgeç'),
+          child: Text(context.tr('Vazgeç')),
         ),
       ],
     );

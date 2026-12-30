@@ -10,6 +10,7 @@ export 'src/models/application_guide.dart';
 export 'src/models/bus_route.dart';
 export 'src/models/citizen_request.dart';
 export 'src/models/event.dart';
+export 'src/models/neighborhood_status.dart';
 export 'src/models/news_article.dart';
 export 'src/models/obituary.dart';
 export 'src/models/pharmacy.dart';

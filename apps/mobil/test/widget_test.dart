@@ -4,6 +4,7 @@ import 'package:agri_belediyesi/features/announcements/data/repositories/announc
 import 'package:agri_belediyesi/features/home/presentation/providers/home_provider.dart';
 import 'package:agri_belediyesi/features/news/data/repositories/news_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> pumpApp(WidgetTester tester) async {
@@ -26,6 +27,9 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  // Önbellekteki Future, önceki testin sahte zaman bölgesine bağlı kalır.
+  setUp(rootBundle.clear);
+
   group('Ana sayfa', () {
     testWidgets('tasarımdaki bölümleri gösterir', (tester) async {
       await pumpApp(tester);
@@ -35,6 +39,8 @@ void main() {
       expect(find.text('Hizmet, fatura veya duyuru ara...'), findsOneWidget);
       expect(find.text('Ağrı İçin Kesintisiz Hizmet').hitTestable(),
           findsOneWidget);
+      expect(find.text('Mahallem').hitTestable(), findsOneWidget);
+      await scrollTo(tester, find.text('İhale İlanları'));
       expect(find.text('E-Belediye İşlemleri'), findsOneWidget);
       expect(find.text('E-Belediye'), findsOneWidget);
       expect(find.text('Su Faturası'), findsNothing);
@@ -114,6 +120,7 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final String module in [
+        'Mahallem',
         'Haberler',
         'Duyurular',
         'Etkinlikler',
@@ -121,6 +128,8 @@ void main() {
         'Nöbetçi Eczaneler',
         'Önemli Telefonlar',
       ]) {
+        await tester.ensureVisible(find.text(module));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(module));
         await tester.pumpAndSettle();
         expect(find.byType(ModuleHeader), findsOneWidget, reason: module);

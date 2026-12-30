@@ -1,6 +1,7 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -19,7 +20,7 @@ class StatisticsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Rakamlarla Belediyemiz'),
+        SectionHeader(title: context.tr('Rakamlarla Belediyemiz')),
         const SizedBox(height: AppSpacing.sm),
         IntrinsicHeight(
           child: Row(
@@ -48,7 +49,7 @@ class _StatCard extends StatelessWidget {
     final String value = NumberFormatter.thousands(stat.value);
 
     return Semantics(
-      label: '$value ${stat.label}',
+      label: '$value ${context.tr(stat.label)}',
       excludeSemantics: true,
       child: AppCard(
         padding: const EdgeInsets.symmetric(
@@ -66,7 +67,7 @@ class _StatCard extends StatelessWidget {
               ),
             ),
             Text(
-              stat.label,
+              context.tr(stat.label),
               textAlign: TextAlign.center,
               style: textTheme.bodySmall,
             ),

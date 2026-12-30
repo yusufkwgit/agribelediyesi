@@ -1,6 +1,7 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -50,8 +51,8 @@ class PharmacyCard extends StatelessWidget {
               ),
               if (isOpen) ...[
                 const SizedBox(width: AppSpacing.sm),
-                const StatusBadge(
-                  label: 'Açık',
+                StatusBadge(
+                  label: context.tr('Açık'),
                   backgroundColor: AppColors.success,
                   foregroundColor: AppColors.white,
                 ),
@@ -70,7 +71,7 @@ class PharmacyCard extends StatelessWidget {
                     destination: '${pharmacy.name}, ${pharmacy.address}',
                   ),
                   icon: const Icon(Icons.directions_outlined, size: 16),
-                  label: const Text('Yol Tarifi'),
+                  label: Text(context.tr('Yol Tarifi')),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -82,7 +83,7 @@ class PharmacyCard extends StatelessWidget {
                     foregroundColor: palette.accent,
                   ),
                   icon: const Icon(Icons.call, size: 16),
-                  label: const Text('Eczaneyi Ara'),
+                  label: Text(context.tr('Eczaneyi Ara')),
                 ),
               ),
             ],

@@ -43,9 +43,9 @@ abstract final class DateFormatter {
   /// Örnek: `Çarşamba`
   static String weekday(DateTime date) => _weekdays[date.weekday - 1];
 
-  /// Örnek: `09 Aralık 2026`
-  static String long(DateTime date) =>
-      '${_twoDigits(date.day)} ${_months[date.month - 1]} ${date.year}';
+  /// Örnek: `09 Aralık 2026`. Başka dil için o dilin [months] adları verilir.
+  static String long(DateTime date, {List<String> months = _months}) =>
+      '${_twoDigits(date.day)} ${months[date.month - 1]} ${date.year}';
 
   /// Örnek: `Aralık 2026`
   static String month(DateTime date) =>

@@ -2,6 +2,7 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -27,7 +28,7 @@ class ContactStrip extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Belediye Santral & Su Arıza',
+                  context.tr('Belediye Santral & Su Arıza'),
                   style: AppTextStyles.labelMedium.copyWith(
                     color: palette.textPrimary,
                   ),
@@ -47,7 +48,7 @@ class ContactStrip extends StatelessWidget {
           IconButton(
             onPressed: () =>
                 PhoneLauncher.call(context, AppConstants.switchboardPhone),
-            tooltip: 'Belediye santralini ara',
+            tooltip: context.tr('Belediye santralini ara'),
             icon: const Icon(Icons.phone_in_talk_outlined, size: 20),
             style: IconButton.styleFrom(
               backgroundColor: palette.surface,

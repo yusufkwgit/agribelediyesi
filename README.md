@@ -67,6 +67,24 @@ Bildirimler şimdilik yalnızca uygulamanın içinde görünür; telefona anlık
 Bütün bildirimler `NotificationService` üzerinden oluşur; FCM eklenirse
 `Notifications` tablosuna yazılan yeni satırları gönderen bir servis yeterlidir.
 
+## Mahalle durumu
+
+Panelde "Mahalle Durumu" bölümünden girilir; vatandaş uygulamada mahallesini seçer ve
+ana sayfadaki "Mahallem" kartında yalnızca o mahalleyi görür. Seçim cihazda kalır, API'ye
+gönderilmez.
+
+- **Yol ve kar:** Mahalleler işaretlenip "Yol kapalı", "Ekip çalışıyor" veya "Yol açık"
+  seçilir. Yenilenmeyen durum 12 saat sonra uygulamadan kalkar.
+- **Su kesintisi:** Tahmini bitişten 6 saat sonra kalkar; su gelince kayıt silinmelidir.
+- **Kış uyarısı:** Girilen bitiş saatinde kalkar.
+
+Taslak yoktur, kaydedilen bilgi hemen yayındadır. Uygulama öne gelince veya sayfa
+yenilenince güncellenir; telefona anlık bildirim gitmez.
+
+Mahalle listesi iki yerdedir ve aynı olmalıdır (mobil testler denetler):
+`backend/AgriBelediyesi.Api/Data/Neighborhood.cs` ve
+`apps/mobil/assets/data/city_guide.json`.
+
 ## Aylık nöbet tablosu (Excel)
 
 Panelde Eczaneler → **Excel'den yükle**. Boş şablon aynı sayfadan indirilir; her satır
@@ -140,6 +158,16 @@ Eczaneler gerçektir ama nöbetleri uydurmadır; bu liste halka gösterilmemelid
 Vefat ilanları üç günde listeden düştüğünden sunum sabahı önce
 `ornek-veri-sil.sql`, sonra `ornek-veri.sql` çalıştırın. Sunumdan sonra
 `ornek-veri-sil.sql` hepsini siler.
+
+## Kürtçe (Kurmancî) dil desteği
+
+Dil, uygulamada Profil → "Dil / Ziman" bölümünden seçilir ve cihazda saklanır; varsayılan
+Türkçedir. Çeviriler tek dosyadadır: `apps/mobil/lib/core/localization/kurmanji.dart`.
+Solda Türkçe metin, sağda Kürtçesi yazar; düzeltirken yalnızca sağdaki değiştirilir.
+Orada olmayan metin Türkçe görünür.
+
+Çeviriler yayından önce Kurmancî bilen biri tarafından okunmalıdır. KVKK metinleri, API
+mesajları ve panelden girilen içerik Türkçedir.
 
 ## Uygulamaları çalıştırma
 

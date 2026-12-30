@@ -2,6 +2,8 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/localization/app_language.dart';
+
 /// Alt gezinme çubuğunu barındıran ana iskelet. Her sekme kendi gezinme
 /// geçmişini korur ([StatefulShellRoute.indexedStack]).
 class MainShell extends StatelessWidget {
@@ -12,16 +14,18 @@ class MainShell extends StatelessWidget {
   /// Ortadaki vurgulu sekmenin sırası.
   static const int _qrIndex = 2;
 
-  static List<NavigationDestination> _destinations(bool isDark) => [
-        const NavigationDestination(
+  static List<NavigationDestination> _destinations(
+          BuildContext context, bool isDark) =>
+      [
+        NavigationDestination(
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home),
-          label: 'Ana Sayfa',
+          label: context.tr('Ana Sayfa'),
         ),
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.campaign_outlined),
           selectedIcon: Icon(Icons.campaign),
-          label: 'Beyaz Masa',
+          label: context.tr('Beyaz Masa'),
         ),
         NavigationDestination(
           icon: const _QrIcon(color: AppColors.blue),
@@ -29,17 +33,17 @@ class MainShell extends StatelessWidget {
           selectedIcon: _QrIcon(
             color: isDark ? AppColors.skyBlue : AppColors.navy,
           ),
-          label: 'QR Okut',
+          label: context.tr('QR Okut'),
         ),
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.location_city_outlined),
           selectedIcon: Icon(Icons.location_city),
-          label: 'Şehir',
+          label: context.tr('Şehir'),
         ),
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.person_outline),
           selectedIcon: Icon(Icons.person),
-          label: 'Profil',
+          label: context.tr('Profil'),
         ),
       ];
 
@@ -68,7 +72,7 @@ class MainShell extends StatelessWidget {
               : null,
           selectedIndex: navigationShell.currentIndex,
           onDestinationSelected: _onDestinationSelected,
-          destinations: _destinations(isDark),
+          destinations: _destinations(context, isDark),
         ),
       ),
     );

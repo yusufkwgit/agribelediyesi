@@ -1,6 +1,7 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
+import '../localization/app_language.dart';
 import '../constants/app_constants.dart';
 import 'app_logo.dart';
 
@@ -35,7 +36,7 @@ class ModuleHeader extends StatelessWidget {
         children: [
           IconButton(
             onPressed: onBack,
-            tooltip: 'Geri',
+            tooltip: context.tr('Geri'),
             icon: const Icon(Icons.arrow_back, size: 20),
             style: IconButton.styleFrom(
               backgroundColor: palette.surface,

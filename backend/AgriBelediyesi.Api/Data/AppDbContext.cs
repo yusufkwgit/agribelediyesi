@@ -20,6 +20,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CitizenRequest> Requests => Set<CitizenRequest>();
     public DbSet<BusRoute> BusRoutes => Set<BusRoute>();
     public DbSet<ApplicationGuide> ApplicationGuides => Set<ApplicationGuide>();
+    public DbSet<RoadStatus> RoadStatuses => Set<RoadStatus>();
+    public DbSet<NeighborhoodNotice> NeighborhoodNotices => Set<NeighborhoodNotice>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
@@ -175,6 +177,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             section.ToTable("ApplicationGuideSections");
             section.Property(s => s.Title).HasMaxLength(200);
+        });
+
+        builder.Entity<RoadStatus>(road =>
+        {
+            road.HasKey(r => r.Neighborhood);
+            road.Property(r => r.Neighborhood).HasMaxLength(150);
+            road.Property(r => r.State).HasConversion<string>().HasMaxLength(20);
+            road.Property(r => r.Note).HasMaxLength(200);
+        });
+
+        builder.Entity<NeighborhoodNotice>(notice =>
+        {
+            notice.Property(n => n.Kind).HasConversion<string>().HasMaxLength(20);
+            notice.Property(n => n.Message).HasMaxLength(300);
+            notice.Ignore(n => n.VisibleUntil);
+            notice.HasIndex(n => n.EndsAt);
         });
 
         // Kullanıcıya yabancı anahtar yoktur; kayıt, kullanıcı ve içerikten bağımsız kalır.

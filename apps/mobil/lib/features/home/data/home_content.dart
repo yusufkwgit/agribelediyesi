@@ -75,6 +75,13 @@ abstract final class HomeContent {
   /// "Şehir" sekmesindeki modül bağlantıları.
   static const List<HomeShortcut> cityGuide = [
     HomeShortcut(
+      slug: 'mahallem',
+      title: 'Mahallem',
+      subtitle: 'Yol durumu, su kesintisi ve kış uyarıları',
+      icon: Icons.ac_unit,
+      route: AppRoutes.myNeighborhood,
+    ),
+    HomeShortcut(
       slug: 'haberler',
       title: 'Haberler',
       subtitle: 'Belediyeden güncel haberler',

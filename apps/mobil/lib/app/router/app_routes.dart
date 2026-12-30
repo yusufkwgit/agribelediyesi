@@ -18,6 +18,7 @@ abstract final class AppRoutes {
   static const String notificationPreferences = '$profile/bildirim-tercihleri';
 
   // Modül sayfaları
+  static const String myNeighborhood = '/mahallem';
   static const String news = '/haberler';
   static const String announcements = '/duyurular';
   static const String events = '/etkinlikler';

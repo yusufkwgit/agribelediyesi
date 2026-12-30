@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'app_card.dart';
 
+import '../localization/app_language.dart';
+
 /// Gösterilecek kayıt yokken listenin yerini alan durum görünümü:
 /// hata (dokununca tekrar dener), yükleniyor veya boş liste mesajı.
 class ListStatus extends StatelessWidget {
@@ -27,7 +29,8 @@ class ListStatus extends StatelessWidget {
       return AppCard(
         onTap: onRetry,
         child: Text(
-          '$errorMessage Tekrar denemek için dokunun.',
+          '${context.tr(errorMessage!)} '
+          '${context.tr('Tekrar denemek için dokunun.')}',
           style: textTheme.bodyMedium,
         ),
       );

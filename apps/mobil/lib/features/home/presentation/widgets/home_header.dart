@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/app_logo.dart';
@@ -38,7 +39,8 @@ class HomeHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(AppConstants.appName, style: textTheme.titleLarge),
-                Text(AppConstants.appSlogan, style: textTheme.bodySmall),
+                Text(context.tr(AppConstants.appSlogan),
+                    style: textTheme.bodySmall),
               ],
             ),
           ),
@@ -62,7 +64,9 @@ class _ThemeButton extends StatelessWidget {
 
     return IconButton(
       onPressed: themeProvider.toggle,
-      tooltip: isDark ? 'Açık temaya geç' : 'Koyu temaya geç',
+      tooltip: isDark
+          ? context.tr('Açık temaya geç')
+          : context.tr('Koyu temaya geç'),
       icon: Icon(
         isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
         size: 20,
@@ -122,7 +126,9 @@ class _NotificationButtonState extends State<_NotificationButton> {
       children: [
         IconButton(
           onPressed: () => context.push(AppRoutes.notifications),
-          tooltip: count > 0 ? '$count okunmamış bildirim' : 'Bildirimler',
+          tooltip: count > 0
+              ? context.tr('{sayi} okunmamış bildirim', {'sayi': count})
+              : context.tr('Bildirimler'),
           icon: const Icon(Icons.notifications_outlined, size: 20),
           style: IconButton.styleFrom(
             backgroundColor: context.palette.surface,

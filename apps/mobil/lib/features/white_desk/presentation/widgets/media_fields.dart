@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../data/media_picker.dart';
 import '../../data/repositories/white_desk_repository.dart';
 
@@ -25,6 +26,7 @@ class PhotosField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, ImageSource source) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppLanguage language = context.language;
     final int room = MediaPicker.maxPhotos - photos.length;
     try {
       final List<Uint8List> picked =
@@ -34,16 +36,19 @@ class PhotosField extends StatelessWidget {
       if (picked.length > room) {
         _showMessage(
           messenger,
-          'En fazla ${MediaPicker.maxPhotos} fotoğraf eklenebilir. '
-          'Fazlası alınmadı.',
+          language.tr(
+            'En fazla {sayi} fotoğraf eklenebilir. Fazlası alınmadı.',
+            {'sayi': MediaPicker.maxPhotos},
+          ),
         );
       }
     } on Exception {
       _showMessage(
         messenger,
         source == ImageSource.camera
-            ? 'Kamera açılamadı. Fotoğrafı galeriden ekleyebilirsiniz.'
-            : 'Fotoğraf eklenemedi.',
+            ? language
+                .tr('Kamera açılamadı. Fotoğrafı galeriden ekleyebilirsiniz.')
+            : language.tr('Fotoğraf eklenemedi.'),
       );
     }
   }
@@ -72,8 +77,8 @@ class PhotosField extends StatelessWidget {
         if (photos.length < MediaPicker.maxPhotos) ...[
           if (photos.isNotEmpty) const SizedBox(height: AppSpacing.sm),
           _SourceButtons(
-            camera: (Icons.photo_camera_outlined, 'Kamera'),
-            gallery: (Icons.photo_library_outlined, 'Galeri'),
+            camera: (Icons.photo_camera_outlined, context.tr('Kamera')),
+            gallery: (Icons.photo_library_outlined, context.tr('Galeri')),
             onPressed:
                 onChanged == null ? null : (source) => _pick(context, source),
           ),
@@ -110,7 +115,7 @@ class _Thumbnail extends StatelessWidget {
               fit: BoxFit.cover,
               cacheHeight:
                   (_size * MediaQuery.devicePixelRatioOf(context)).round(),
-              semanticLabel: '$number. fotoğraf',
+              semanticLabel: context.tr('{sira}. fotoğraf', {'sira': number}),
               errorBuilder: (_, __, ___) =>
                   const Center(child: Icon(Icons.image_outlined)),
             ),
@@ -118,7 +123,7 @@ class _Thumbnail extends StatelessWidget {
           Align(
             alignment: Alignment.topRight,
             child: IconButton(
-              tooltip: '$number. fotoğrafı kaldır',
+              tooltip: context.tr('{sira}. fotoğrafı kaldır', {'sira': number}),
               onPressed: onRemove,
               icon: const CircleAvatar(
                 radius: 13,
@@ -146,6 +151,7 @@ class VideoField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, ImageSource source) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppLanguage language = context.language;
     try {
       final XFile? file = await context.read<MediaPicker>().pickVideo(source);
       if (file == null) return;
@@ -153,8 +159,10 @@ class VideoField extends StatelessWidget {
       if (length > MediaPicker.maxVideoBytes) {
         _showMessage(
           messenger,
-          'Video en fazla ${MediaPicker.maxVideoBytes ~/ _megabyte} MB '
-          'olabilir. Daha kısa bir video seçin.',
+          language.tr(
+            'Video en fazla {sayi} MB olabilir. Daha kısa bir video seçin.',
+            {'sayi': MediaPicker.maxVideoBytes ~/ _megabyte},
+          ),
         );
         return;
       }
@@ -163,8 +171,9 @@ class VideoField extends StatelessWidget {
       _showMessage(
         messenger,
         source == ImageSource.camera
-            ? 'Kamera açılamadı. Videoyu galeriden ekleyebilirsiniz.'
-            : 'Video eklenemedi.',
+            ? language
+                .tr('Kamera açılamadı. Videoyu galeriden ekleyebilirsiniz.')
+            : language.tr('Video eklenemedi.'),
       );
     }
   }
@@ -179,8 +188,8 @@ class VideoField extends StatelessWidget {
     final ValueChanged<RequestVideo?>? onChanged = this.onChanged;
     if (video == null) {
       return _SourceButtons(
-        camera: (Icons.videocam_outlined, 'Video çek'),
-        gallery: (Icons.video_library_outlined, 'Video seç'),
+        camera: (Icons.videocam_outlined, context.tr('Video çek')),
+        gallery: (Icons.video_library_outlined, context.tr('Video seç')),
         onPressed:
             onChanged == null ? null : (source) => _pick(context, source),
       );
@@ -188,10 +197,10 @@ class VideoField extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.movie_outlined),
-      title: const Text('Video eklendi'),
-      subtitle: Text(_size(video.length)),
+      title: Text(context.tr('Video eklendi')),
+      subtitle: Text(context.tr(_size(video.length))),
       trailing: IconButton(
-        tooltip: 'Videoyu kaldır',
+        tooltip: context.tr('Videoyu kaldır'),
         onPressed: onChanged == null ? null : () => onChanged(null),
         icon: const Icon(Icons.delete_outline),
       ),

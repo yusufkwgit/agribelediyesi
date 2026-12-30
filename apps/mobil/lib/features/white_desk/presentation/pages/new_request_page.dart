@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../shared/widgets/module_page.dart';
 import '../../../account/data/account_session.dart';
@@ -83,6 +84,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
     if (_isSubmitting || !_form.currentState!.validate()) return;
 
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppLanguage language = context.language;
     setState(() => _isSubmitting = true);
     try {
       final CitizenRequest request =
@@ -102,7 +104,10 @@ class _NewRequestPageState extends State<NewRequestPage> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Talebiniz alındı. Takip kodunuz: ${request.trackingCode}',
+            language.tr(
+              'Talebiniz alındı. Takip kodunuz: {kod}',
+              {'kod': request.trackingCode},
+            ),
           ),
         ),
       );
@@ -117,24 +122,27 @@ class _NewRequestPageState extends State<NewRequestPage> {
   /// Listede olmayan yer yalnızca tarifle bulunabilir.
   String? _validateLocationNote(String? value) =>
       _neighborhood == _otherNeighborhood && (value ?? '').trim().isEmpty
-          ? 'İlçe, mahalle veya yakın bir nokta yazın.'
+          ? context.tr('İlçe, mahalle veya yakın bir nokta yazın.')
           : null;
 
-  static String? _validateDescription(String? value) =>
+  String? _validateDescription(String? value) =>
       (value ?? '').trim().length < _minDescriptionLength
-          ? 'En az $_minDescriptionLength karakter yazın.'
+          ? context.tr(
+              'En az {sayi} karakter yazın.',
+              {'sayi': _minDescriptionLength},
+            )
           : null;
 
-  static String? _validatePhone(String? value) =>
+  String? _validatePhone(String? value) =>
       _phonePattern.hasMatch((value ?? '').replaceAll(_nonDigits, ''))
           ? null
-          : 'Geçerli bir telefon numarası girin.';
+          : context.tr('Geçerli bir telefon numarası girin.');
 
   @override
   Widget build(BuildContext context) {
     return ModulePage(
-      title: 'Yeni Talep',
-      subtitle: 'Beyaz Masa',
+      title: context.tr('Yeni Talep'),
+      subtitle: context.tr('Beyaz Masa'),
       fallbackRoute: AppRoutes.whiteDesk,
       children: [
         Form(
@@ -143,64 +151,70 @@ class _NewRequestPageState extends State<NewRequestPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Field(
-                label: 'Konu',
+                label: context.tr('Konu'),
                 child: DropdownButtonFormField<RequestCategory>(
                   value: _category,
                   isExpanded: true,
-                  hint: const Text('Konu seçin'),
+                  hint: Text(context.tr('Konu seçin')),
                   items: [
                     for (final RequestCategory item in RequestCategory.values)
-                      DropdownMenuItem(value: item, child: Text(item.label)),
+                      DropdownMenuItem(
+                          value: item, child: Text(context.tr(item.label))),
                   ],
                   onChanged: (value) => _category = value,
-                  validator: (value) => value == null ? 'Konu seçin.' : null,
+                  validator: (value) =>
+                      value == null ? context.tr('Konu seçin.') : null,
                 ),
               ),
               _Field(
-                label: 'Mahalle',
+                label: context.tr('Mahalle'),
                 child: DropdownButtonFormField<String>(
                   value: _neighborhood,
                   isExpanded: true,
-                  hint: const Text('Mahalle seçin'),
+                  hint: Text(context.tr('Mahalle seçin')),
                   items: [
                     for (final String item in _neighborhoods)
-                      DropdownMenuItem(value: item, child: Text(item)),
+                      DropdownMenuItem(
+                          value: item, child: Text(context.tr(item))),
                   ],
                   onChanged: (value) => _neighborhood = value,
-                  validator: (value) => value == null ? 'Mahalle seçin.' : null,
+                  validator: (value) =>
+                      value == null ? context.tr('Mahalle seçin.') : null,
                 ),
               ),
               _Field(
-                label: 'Konum tarifi (isteğe bağlı)',
+                label: context.tr('Konum tarifi (isteğe bağlı)'),
                 child: TextFormField(
                   key: const ValueKey<String>('request-location'),
                   controller: _locationNote,
                   maxLength: 300,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    hintText: 'Cadde, sokak veya yakın bir nokta',
+                  decoration: InputDecoration(
+                    hintText: context.tr('Cadde, sokak veya yakın bir nokta'),
                     counterText: '',
                   ),
                   validator: _validateLocationNote,
                 ),
               ),
               _Field(
-                label: 'Açıklama',
+                label: context.tr('Açıklama'),
                 child: TextFormField(
                   key: const ValueKey<String>('request-description'),
                   controller: _description,
                   minLines: 4,
                   maxLines: 8,
                   maxLength: _maxDescriptionLength,
-                  decoration: const InputDecoration(
-                    hintText: 'Talebinizi kısaca anlatın',
+                  decoration: InputDecoration(
+                    hintText: context.tr('Talebinizi kısaca anlatın'),
                   ),
                   validator: _validateDescription,
                 ),
               ),
               _Field(
-                label: 'Fotoğraf (isteğe bağlı, en fazla '
-                    '${MediaPicker.maxPhotos})',
+                label: context.tr(
+                  'Fotoğraf (isteğe bağlı, en fazla {sayi})',
+                  {'sayi': MediaPicker.maxPhotos},
+                ),
                 child: PhotosField(
                   photos: _photos,
                   onChanged: _isSubmitting
@@ -209,7 +223,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 ),
               ),
               _Field(
-                label: 'Video (isteğe bağlı)',
+                label: context.tr('Video (isteğe bağlı)'),
                 child: VideoField(
                   video: _video,
                   onChanged: _isSubmitting
@@ -218,7 +232,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 ),
               ),
               _Field(
-                label: 'Telefon',
+                label: context.tr('Telefon'),
                 child: TextFormField(
                   key: const ValueKey<String>('request-phone'),
                   controller: _phone,
@@ -231,7 +245,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 ),
               ),
               _Field(
-                label: 'Ad soyad (isteğe bağlı)',
+                label: context.tr('Ad soyad (isteğe bağlı)'),
                 child: TextFormField(
                   key: const ValueKey<String>('request-name'),
                   controller: _fullName,
@@ -250,9 +264,10 @@ class _NewRequestPageState extends State<NewRequestPage> {
               if (_isSubmitting && _video != null) ...[
                 const LinearProgressIndicator(),
                 const SizedBox(height: AppSpacing.xs),
-                const Text(
-                  'Video yükleniyor. Bağlantınıza göre birkaç dakika '
-                  'sürebilir, uygulamayı kapatmayın.',
+                Text(
+                  context
+                      .tr('Video yükleniyor. Bağlantınıza göre birkaç dakika '
+                          'sürebilir, uygulamayı kapatmayın.'),
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ],
@@ -260,7 +275,9 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 onPressed: _isSubmitting ? null : _submit,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                 child: Text(
-                  _isSubmitting ? 'Gönderiliyor...' : 'Talebi Gönder',
+                  _isSubmitting
+                      ? context.tr('Gönderiliyor...')
+                      : context.tr('Talebi Gönder'),
                 ),
               ),
             ],

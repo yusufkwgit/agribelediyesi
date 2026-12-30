@@ -1,6 +1,7 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
+import '../localization/app_language.dart';
 
 /// Arama ikonu ve gönder butonu içeren ortak arama çubuğu.
 class AppSearchBar extends StatefulWidget {
@@ -65,7 +66,7 @@ class _AppSearchBarState extends State<AppSearchBar> {
           padding: const EdgeInsets.all(AppSpacing.sm),
           child: IconButton(
             onPressed: _submit,
-            tooltip: 'Ara',
+            tooltip: context.tr('Ara'),
             icon: const Icon(Icons.arrow_forward, size: 18),
             style: IconButton.styleFrom(
               backgroundColor: palette.accentContainer,

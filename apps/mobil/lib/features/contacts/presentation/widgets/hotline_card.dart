@@ -1,6 +1,7 @@
 import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
 import '../../../../shared/utils/phone_launcher.dart';
@@ -43,13 +44,13 @@ class HotlineCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            contact.title,
+            context.tr(contact.title),
             style: textTheme.titleMedium?.copyWith(color: textColor),
           ),
           if (subtitle != null) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
-              subtitle,
+              context.tr(subtitle),
               style: textTheme.bodySmall?.copyWith(color: textColor),
             ),
           ],

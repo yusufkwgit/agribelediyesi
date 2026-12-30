@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'external_launcher.dart';
 
+import '../../core/localization/app_language.dart';
+
 /// Verilen adrese Google Haritalar'da yol tarifi açar.
 abstract final class MapLauncher {
   static Future<void> openDirections(
@@ -14,7 +16,7 @@ abstract final class MapLauncher {
         'api': '1',
         'destination': destination,
       }),
-      errorMessage: 'Harita açılamadı.',
+      errorMessage: context.tr('Harita açılamadı.'),
     );
   }
 }

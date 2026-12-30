@@ -24,6 +24,7 @@ import '../../features/home/data/models/home_shortcut.dart';
 import '../../features/home/presentation/pages/city_guide_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/mayor/presentation/pages/mayor_page.dart';
+import '../../features/neighborhood/presentation/my_neighborhood_page.dart';
 import '../../features/news/presentation/pages/news_detail_page.dart';
 import '../../features/news/presentation/pages/news_page.dart';
 import '../../features/notifications/presentation/pages/notification_preferences_page.dart';
@@ -111,6 +112,10 @@ abstract final class AppRouter {
                   builder: (context, state) => const CityGuidePage(),
                 ),
                 // Tasarımda bu modüllerde alt menü görünür kalır.
+                GoRoute(
+                  path: AppRoutes.myNeighborhood,
+                  builder: (context, state) => const MyNeighborhoodPage(),
+                ),
                 GoRoute(
                   path: AppRoutes.news,
                   builder: (context, state) => const NewsPage(),

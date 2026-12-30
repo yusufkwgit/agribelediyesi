@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -27,13 +28,14 @@ class AnnouncementsSection extends StatelessWidget {
       content = AppCard(
         onTap: provider.loadAnnouncements,
         child: Text(
-          '${provider.errorMessage} Tekrar denemek için dokunun.',
+          '${context.tr(provider.errorMessage!)} '
+          '${context.tr('Tekrar denemek için dokunun.')}',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
     } else if (provider.announcements.isEmpty) {
       content = Text(
-        'Henüz duyuru bulunmuyor.',
+        context.tr('Henüz duyuru bulunmuyor.'),
         style: Theme.of(context).textTheme.bodySmall,
       );
     } else {
@@ -51,8 +53,8 @@ class AnnouncementsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          title: 'Güncel Duyurular',
-          actionLabel: 'Arşiv',
+          title: context.tr('Güncel Duyurular'),
+          actionLabel: context.tr('Arşiv'),
           onAction: () => context.push(AppRoutes.announcements),
         ),
         const SizedBox(height: AppSpacing.sm),

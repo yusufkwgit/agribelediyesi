@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_search_bar.dart';
 
@@ -11,7 +12,7 @@ class HomeSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppSearchBar(
-      hintText: 'Hizmet, fatura veya duyuru ara...',
+      hintText: context.tr('Hizmet, fatura veya duyuru ara...'),
       // Boş gönderilirse sık arananlarla arama ekranı açılır.
       onSubmitted: (query) => context.push(AppRoutes.searchFor(query)),
     );

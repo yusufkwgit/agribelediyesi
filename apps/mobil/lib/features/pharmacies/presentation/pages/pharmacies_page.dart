@@ -2,6 +2,7 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../core/widgets/category_filter_bar.dart';
 import '../../../../core/widgets/info_bar.dart';
 import '../../../../core/widgets/list_status.dart';
@@ -35,13 +36,13 @@ class _PharmaciesView extends StatelessWidget {
     final List<Pharmacy> pharmacies = provider.visiblePharmacies;
 
     return ModulePage(
-      title: 'Nöbetçi Eczaneler',
-      subtitle: 'Merkez ve İlçeler',
+      title: context.tr('Nöbetçi Eczaneler'),
+      subtitle: context.tr('Merkez ve İlçeler'),
       onRefresh: provider.load,
       children: [
         CategoryFilterBar<District>(
           options: District.values,
-          labelOf: (district) => district.label,
+          labelOf: (district) => context.tr(district.label),
           selected: provider.district,
           showAll: false,
           onSelected: (district) {
@@ -52,15 +53,17 @@ class _PharmaciesView extends StatelessWidget {
         if (roster?.hours case final String hours
             when provider.errorMessage == null)
           InfoBar(
-            label: DateFormatter.long(roster!.date),
-            info: '$hours Nöbetçi',
+            label: context.language.date(roster!.date),
+            info: context.tr('{saat} Nöbetçi', {'saat': hours}),
           ),
         if (provider.errorMessage != null || pharmacies.isEmpty)
           ListStatus(
             isLoading: provider.isLoading,
             errorMessage: provider.errorMessage,
-            emptyMessage: '${provider.district.label} için nöbetçi eczane '
-                'bilgisi bulunmuyor.',
+            emptyMessage: context.tr(
+              '{ilce} için nöbetçi eczane bilgisi bulunmuyor.',
+              {'ilce': context.tr(provider.district.label)},
+            ),
             onRetry: provider.load,
           )
         else

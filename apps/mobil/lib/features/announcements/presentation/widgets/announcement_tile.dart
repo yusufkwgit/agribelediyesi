@@ -2,6 +2,7 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../shared/widgets/category_date_row.dart';
@@ -30,7 +31,7 @@ class AnnouncementTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CategoryDateRow(
-                  category: announcement.category.label,
+                  category: context.tr(announcement.category.label),
                   date: announcement.publishedAt,
                 ),
                 const SizedBox(height: AppSpacing.xs),

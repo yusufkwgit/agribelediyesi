@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/list_status.dart';
@@ -70,8 +71,8 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
         context.watch<WhiteDeskProvider>().findByCode(widget.trackingCode);
 
     return ModulePage(
-      title: 'Talep Detayı',
-      subtitle: 'Beyaz Masa',
+      title: context.tr('Talep Detayı'),
+      subtitle: context.tr('Beyaz Masa'),
       fallbackRoute: AppRoutes.whiteDesk,
       onRefresh: _refresh,
       children: [
@@ -79,7 +80,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
           ListStatus(
             isLoading: _isLoading,
             errorMessage: _error,
-            emptyMessage: 'Bu koda ait talep bulunamadı.',
+            emptyMessage: context.tr('Bu koda ait talep bulunamadı.'),
             onRetry: _refresh,
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -87,12 +88,12 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
         if (request != null) ...[
           _TrackingCodeCard(code: request.trackingCode),
           const SizedBox(height: AppSpacing.xl),
-          const SectionHeader(title: 'Durum'),
+          SectionHeader(title: context.tr('Durum')),
           const SizedBox(height: AppSpacing.md),
           _StatusSteps(current: request.status),
           if (request.reply case final String reply) ...[
             const SizedBox(height: AppSpacing.xl),
-            const SectionHeader(title: 'Belediyenin Yanıtı'),
+            SectionHeader(title: context.tr('Belediyenin Yanıtı')),
             const SizedBox(height: AppSpacing.md),
             AppCard(
               child: SizedBox(
@@ -105,7 +106,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             ),
           ],
           const SizedBox(height: AppSpacing.xl),
-          const SectionHeader(title: 'Talep Bilgileri'),
+          SectionHeader(title: context.tr('Talep Bilgileri')),
           const SizedBox(height: AppSpacing.md),
           _DetailsCard(request: request),
         ],
@@ -121,10 +122,12 @@ class _TrackingCodeCard extends StatelessWidget {
 
   Future<void> _copy(BuildContext context) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppLanguage language = context.language;
     await Clipboard.setData(ClipboardData(text: code));
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Takip kodu kopyalandı.')));
+      ..showSnackBar(
+          SnackBar(content: Text(language.tr('Takip kodu kopyalandı.'))));
   }
 
   @override
@@ -138,19 +141,20 @@ class _TrackingCodeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Takip kodu', style: textTheme.bodySmall),
+                Text(context.tr('Takip kodu'), style: textTheme.bodySmall),
                 Text(code, style: textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Talebinizi başka bir cihazdan bu kodla sorgulayabilirsiniz. '
-                  'Kodu başkalarıyla paylaşmayın.',
+                  context.tr(
+                      'Talebinizi başka bir cihazdan bu kodla sorgulayabilirsiniz. '
+                      'Kodu başkalarıyla paylaşmayın.'),
                   style: textTheme.bodySmall,
                 ),
               ],
             ),
           ),
           IconButton(
-            tooltip: 'Kodu kopyala',
+            tooltip: context.tr('Kodu kopyala'),
             onPressed: () => _copy(context),
             icon: const Icon(Icons.copy),
           ),
@@ -190,18 +194,18 @@ class _StatusSteps extends StatelessWidget {
                     Icon(
                       Icons.check_circle,
                       color: palette.accent,
-                      semanticLabel: 'Tamamlandı',
+                      semanticLabel: context.tr('Tamamlandı'),
                     )
                   else
                     Icon(
                       Icons.radio_button_unchecked,
                       color: palette.outline,
-                      semanticLabel: 'Bekliyor',
+                      semanticLabel: context.tr('Bekliyor'),
                     ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
-                      status.label,
+                      context.tr(status.label),
                       style: status == current
                           ? textTheme.titleMedium
                           : textTheme.bodyLarge,
@@ -230,11 +234,17 @@ class _DetailsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (int index, (String label, String value)) in [
-            ('Konu', request.category.label),
-            ('Gönderilme', DateFormatter.dateTime(request.createdAt)),
-            ('Son güncelleme', DateFormatter.dateTime(request.updatedAt)),
-            ('Mahalle', request.neighborhood),
-            ('Açıklama', request.description),
+            (context.tr('Konu'), context.tr(request.category.label)),
+            (
+              context.tr('Gönderilme'),
+              context.language.dateTime(request.createdAt)
+            ),
+            (
+              context.tr('Son güncelleme'),
+              context.language.dateTime(request.updatedAt)
+            ),
+            (context.tr('Mahalle'), context.tr(request.neighborhood)),
+            (context.tr('Açıklama'), request.description),
           ].indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.md),
             Text(label, style: textTheme.bodySmall),

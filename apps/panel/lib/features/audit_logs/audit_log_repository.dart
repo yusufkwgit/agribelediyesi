@@ -15,6 +15,7 @@ enum AuditModule {
   applicationGuides('Başvuru rehberi', 'Başvuru rehberi'),
   requests('Beyaz Masa', 'Beyaz Masa talebi'),
   notifications('Bildirimler', 'Bildirim'),
+  neighborhoods('Mahalle durumu', 'Mahalle durumu'),
   users('Kullanıcılar', 'Kullanıcı'),
   sessions('Giriş ve şifre', 'Oturum');
 

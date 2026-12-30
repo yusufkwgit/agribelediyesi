@@ -25,6 +25,9 @@ import '../features/dashboard/dashboard_repository.dart';
 import '../features/notifications/notification_form_page.dart';
 import '../features/notifications/notification_list_page.dart';
 import '../features/notifications/notification_repository.dart';
+import '../features/neighborhoods/neighborhood_page.dart';
+import '../features/neighborhoods/neighborhood_repository.dart';
+import '../features/neighborhoods/notice_form_page.dart';
 import '../features/obituaries/obituary_form_page.dart';
 import '../features/obituaries/obituary_list_page.dart';
 import '../features/obituaries/obituary_repository.dart';
@@ -125,6 +128,29 @@ class _PanelAppState extends State<PanelApp> {
             builder: (_, state) => _Restricted(
                 canAccess: _canManageContent,
                 child: ObituaryFormPage(
+                  key: ValueKey(state.pathParameters['id']),
+                  itemId: state.pathParameters['id'],
+                )),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: PanelRoutes.neighborhoods,
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const _Restricted(
+              canAccess: _canManageContent, child: NeighborhoodPage()),
+        ),
+        routes: [
+          GoRoute(
+              path: 'yeni',
+              builder: (_, __) => const _Restricted(
+                  canAccess: _canManageContent, child: NoticeFormPage())),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => _Restricted(
+                canAccess: _canManageContent,
+                child: NoticeFormPage(
                   key: ValueKey(state.pathParameters['id']),
                   itemId: state.pathParameters['id'],
                 )),
@@ -339,6 +365,9 @@ class _PanelAppState extends State<PanelApp> {
         ),
         ChangeNotifierProvider<ObituaryRepository>(
           create: (_) => ObituaryRepository(widget.session),
+        ),
+        ChangeNotifierProvider<NeighborhoodRepository>(
+          create: (_) => NeighborhoodRepository(widget.session),
         ),
         ChangeNotifierProvider<PharmacyRepository>(
           create: (_) => PharmacyRepository(widget.session),

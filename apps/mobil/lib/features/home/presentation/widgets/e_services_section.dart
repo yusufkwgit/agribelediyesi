@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
@@ -47,8 +48,8 @@ class EServicesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          title: 'E-Belediye İşlemleri',
-          actionLabel: 'Tümünü Gör',
+          title: context.tr('E-Belediye İşlemleri'),
+          actionLabel: context.tr('Tümünü Gör'),
           onAction: () => context.push(AppRoutes.eMunicipality),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -82,7 +83,7 @@ class ServiceCard extends StatelessWidget {
           IconBox(icon: service.icon),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            service.title,
+            context.tr(service.title),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelLarge,
           ),

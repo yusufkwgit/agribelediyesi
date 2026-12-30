@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/localization/app_language.dart';
+import '../core/localization/kurmanji_delegates.dart';
 import '../features/account/data/account_session.dart';
 import '../features/account/data/citizen_token_store.dart';
 import '../features/announcements/data/repositories/announcement_repository.dart';
@@ -11,6 +13,8 @@ import '../features/application_guides/data/repositories/application_guide_repos
 import '../features/city_guide/data/repositories/city_guide_repository.dart';
 import '../features/events/data/repositories/event_repository.dart';
 import '../features/home/presentation/providers/home_provider.dart';
+import '../features/neighborhood/data/neighborhood_repository.dart';
+import '../features/neighborhood/presentation/my_neighborhood_provider.dart';
 import '../features/news/data/repositories/news_repository.dart';
 import '../features/notifications/data/repositories/notification_repository.dart';
 import '../features/notifications/presentation/providers/notifications_provider.dart';
@@ -36,6 +40,7 @@ class AgriBelediyesiApp extends StatefulWidget {
     this.busRouteRepository = const MockBusRouteRepository(),
     this.cityGuideRepository = const AssetCityGuideRepository(),
     this.eventRepository = const MockEventRepository(),
+    this.neighborhoodRepository = const MockNeighborhoodRepository(),
     this.newsRepository = const MockNewsRepository(),
     this.obituaryRepository = const MockObituaryRepository(),
     this.pharmacyRepository = const MockPharmacyRepository(),
@@ -46,6 +51,7 @@ class AgriBelediyesiApp extends StatefulWidget {
     this.mediaPicker = const MediaPicker(),
     this.router,
     this.initialThemeMode = ThemeMode.light,
+    this.initialLanguage = AppLanguage.turkish,
   });
 
   /// Verilmezse kaydı olmayan bir misafir oturumu kullanılır.
@@ -55,6 +61,7 @@ class AgriBelediyesiApp extends StatefulWidget {
   final BusRouteRepository busRouteRepository;
   final CityGuideRepository cityGuideRepository;
   final EventRepository eventRepository;
+  final NeighborhoodRepository neighborhoodRepository;
   final NewsRepository newsRepository;
   final ObituaryRepository obituaryRepository;
   final PharmacyRepository pharmacyRepository;
@@ -73,6 +80,9 @@ class AgriBelediyesiApp extends StatefulWidget {
 
   /// Uygulama açılışındaki tema.
   final ThemeMode initialThemeMode;
+
+  /// Uygulama açılışındaki dil.
+  final AppLanguage initialLanguage;
 
   @override
   State<AgriBelediyesiApp> createState() => _AgriBelediyesiAppState();
@@ -128,6 +138,9 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
         ChangeNotifierProvider<ThemeProvider>(
           create: (_) => ThemeProvider(initialMode: widget.initialThemeMode),
         ),
+        ChangeNotifierProvider<LanguageProvider>(
+          create: (_) => LanguageProvider(initial: widget.initialLanguage),
+        ),
         ChangeNotifierProvider<AccountSession>.value(value: _account),
         ChangeNotifierProvider<WhiteDeskProvider>(
           create: (_) => WhiteDeskProvider(
@@ -142,6 +155,11 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
             account: _account,
           )..load(),
         ),
+        ChangeNotifierProvider<MyNeighborhoodProvider>(
+          create: (_) => MyNeighborhoodProvider(
+            repository: widget.neighborhoodRepository,
+          )..restore(),
+        ),
         ChangeNotifierProvider<HomeProvider>(
           create: (context) => HomeProvider(
             announcementRepository: context.read<AnnouncementRepository>(),
@@ -149,13 +167,20 @@ class _AgriBelediyesiAppState extends State<AgriBelediyesiApp> {
           )..load(),
         ),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, _) => MaterialApp.router(
+      child: Consumer2<ThemeProvider, LanguageProvider>(
+        builder: (context, themeProvider, languageProvider, _) =>
+            MaterialApp.router(
           title: AppConstants.appName,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: themeProvider.mode,
+          locale: languageProvider.language.locale,
+          supportedLocales: [
+            for (final AppLanguage language in AppLanguage.values)
+              language.locale,
+          ],
+          localizationsDelegates: appLocalizationsDelegates,
           routerConfig: _router,
         ),
       ),

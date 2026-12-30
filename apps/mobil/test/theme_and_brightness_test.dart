@@ -83,7 +83,7 @@ void main() {
 
       // Diğer sekmeler de koyu temada açılır.
       await tapNav(tester, 'Ana Sayfa');
-      final BuildContext home = tester.element(find.text('E-Belediye'));
+      final BuildContext home = tester.element(find.byType(HomePage));
       expect(Theme.of(home).brightness, Brightness.dark);
     });
   });
@@ -93,7 +93,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     Brightness brightness() =>
-        Theme.of(tester.element(find.text('E-Belediye'))).brightness;
+        Theme.of(tester.element(find.byType(HomePage))).brightness;
     expect(brightness(), Brightness.light);
 
     await tester.tap(find.byTooltip('Koyu temaya geç'));

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../neighborhood/presentation/my_neighborhood_card.dart';
+import '../../../neighborhood/presentation/my_neighborhood_provider.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../providers/home_provider.dart';
 import '../widgets/announcements_section.dart';
@@ -51,6 +53,7 @@ class HomePage extends StatelessWidget {
                   onRefresh: () => Future.wait([
                     context.read<HomeProvider>().load(),
                     context.read<NotificationsProvider>().load(),
+                    context.read<MyNeighborhoodProvider>().load(),
                   ]),
                   child: ListView(
                     key: const PageStorageKey<String>('home-list'),
@@ -64,6 +67,8 @@ class HomePage extends StatelessWidget {
                       HomeSearchBar(),
                       _gap,
                       HeroBanner(),
+                      _gap,
+                      MyNeighborhoodCard(),
                       _gap,
                       EServicesSection(),
                       _gap,

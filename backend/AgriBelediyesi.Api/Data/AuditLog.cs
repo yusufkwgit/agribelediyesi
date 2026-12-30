@@ -14,6 +14,7 @@ public enum AuditModule
     ApplicationGuides,
     Requests,
     Notifications,
+    Neighborhoods,
     Users,
     Sessions,
 }

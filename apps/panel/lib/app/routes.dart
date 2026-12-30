@@ -30,6 +30,10 @@ abstract final class PanelRoutes {
   static const String newObituary = '$obituaries/yeni';
   static String obituary(String id) => '$obituaries/$id';
 
+  static const String neighborhoods = '/mahalle-durumu';
+  static const String newNotice = '$neighborhoods/yeni';
+  static String notice(String id) => '$neighborhoods/$id';
+
   static const String duties = '/nobetci-eczaneler';
   static String duty(DateTime date) =>
       '$duties/gun/${DateFormatter.isoDate(date)}';
@@ -70,6 +74,11 @@ List<PanelSection> sectionsFor(PanelUser user) => [
           route: PanelRoutes.obituaries,
           label: 'Vefat İlanları',
           icon: Icons.local_florist_outlined,
+        ),
+        (
+          route: PanelRoutes.neighborhoods,
+          label: 'Mahalle Durumu',
+          icon: Icons.ac_unit,
         ),
         (
           route: PanelRoutes.duties,

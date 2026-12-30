@@ -2,6 +2,7 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -100,21 +101,21 @@ class WhiteDeskSlide extends StatelessWidget {
 
     return HeroSlide(
       image: const AssetImage(AppAssets.heroMountain),
-      imageLabel: 'Gün doğumunda Ağrı Dağı manzarası',
+      imageLabel: context.tr('Gün doğumunda Ağrı Dağı manzarası'),
       children: [
         StatusBadge(
-          label: '7/24 Beyaz Masa',
+          label: context.tr('7/24 Beyaz Masa'),
           backgroundColor: AppColors.white.withValues(alpha: 0.9),
           foregroundColor: AppColors.textPrimary,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Ağrı İçin Kesintisiz Hizmet',
+          context.tr('Ağrı İçin Kesintisiz Hizmet'),
           style: textTheme.headlineMedium?.copyWith(color: AppColors.white),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Talep, öneri ve arıza bildirimlerinizi doğrudan iletin.',
+          context.tr('Talep, öneri ve arıza bildirimlerinizi doğrudan iletin.'),
           style: textTheme.bodySmall?.copyWith(color: AppColors.background),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -129,7 +130,7 @@ class WhiteDeskSlide extends StatelessWidget {
               ),
               style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
               icon: const Icon(Icons.call, size: 18),
-              label: const Text("Alo 153'ü Ara"),
+              label: Text(context.tr("Alo 153'ü Ara")),
             ),
             FilledButton(
               onPressed: () => context.go(AppRoutes.whiteDesk),
@@ -137,7 +138,7 @@ class WhiteDeskSlide extends StatelessWidget {
                 backgroundColor: AppColors.white,
                 foregroundColor: AppColors.textPrimary,
               ),
-              child: const Text('Talep Bildir'),
+              child: Text(context.tr('Talep Bildir')),
             ),
           ],
         ),
@@ -159,7 +160,8 @@ class MayorSlide extends StatelessWidget {
       onTap: open,
       child: HeroSlide(
         image: const AssetImage(MayorContent.photo),
-        imageLabel: '${MayorContent.name}, makam odasında',
+        imageLabel:
+            context.tr('{ad}, makam odasında', {'ad': MayorContent.name}),
         topOverlayAlpha: 0.2,
         children: [
           Text(
@@ -178,7 +180,7 @@ class MayorSlide extends StatelessWidget {
               backgroundColor: AppColors.white,
               foregroundColor: AppColors.textPrimary,
             ),
-            child: const Text('Özgeçmişi Oku'),
+            child: Text(context.tr('Özgeçmişi Oku')),
           ),
         ],
       ),
@@ -204,7 +206,7 @@ class NewsSlide extends StatelessWidget {
         topOverlayAlpha: 0.5,
         children: [
           Text(
-            DateFormatter.long(article.publishedAt),
+            context.language.date(article.publishedAt),
             style: textTheme.bodySmall?.copyWith(color: AppColors.white),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -223,7 +225,7 @@ class NewsSlide extends StatelessWidget {
               backgroundColor: AppColors.white,
               foregroundColor: AppColors.textPrimary,
             ),
-            child: const Text('Haberi Oku'),
+            child: Text(context.tr('Haberi Oku')),
           ),
         ],
       ),

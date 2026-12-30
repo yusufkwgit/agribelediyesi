@@ -546,6 +546,45 @@ namespace AgriBelediyesi.Api.Data.Migrations
                     b.ToTable("Events");
                 });
 
+            modelBuilder.Entity("AgriBelediyesi.Api.Data.NeighborhoodNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsCityWide")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.PrimitiveCollection<string>("Neighborhoods")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndsAt");
+
+                    b.ToTable("NeighborhoodNotices");
+                });
+
             modelBuilder.Entity("AgriBelediyesi.Api.Data.NewsArticle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -843,6 +882,29 @@ namespace AgriBelediyesi.Api.Data.Migrations
                     b.HasIndex("RequestId");
 
                     b.ToTable("RequestFiles", (string)null);
+                });
+
+            modelBuilder.Entity("AgriBelediyesi.Api.Data.RoadStatus", b =>
+                {
+                    b.Property<string>("Neighborhood")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Neighborhood");
+
+                    b.ToTable("RoadStatuses");
                 });
 
             modelBuilder.Entity("AgriBelediyesi.Api.Data.Tender", b =>

@@ -2,6 +2,7 @@ import 'package:agri_ortak/agri_ortak.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/localization/app_language.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_box.dart';
@@ -30,7 +31,8 @@ class RequestTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(request.category.label, style: textTheme.titleMedium),
+                Text(context.tr(request.category.label),
+                    style: textTheme.titleMedium),
                 Text(
                   request.description,
                   maxLines: 1,
@@ -39,7 +41,7 @@ class RequestTile extends StatelessWidget {
                 ),
                 Text(
                   '${request.trackingCode} · '
-                  '${DateFormatter.long(request.createdAt)}',
+                  '${context.language.date(request.createdAt)}',
                   style: textTheme.bodySmall,
                 ),
               ],
@@ -63,16 +65,16 @@ class RequestStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (status) {
       RequestStatus.cozuldu => StatusBadge(
-          label: status.label,
+          label: context.tr(status.label),
           backgroundColor: AppColors.success,
           foregroundColor: AppColors.white,
         ),
       RequestStatus.reddedildi => StatusBadge(
-          label: status.label,
+          label: context.tr(status.label),
           backgroundColor: context.palette.surfaceHigh,
           foregroundColor: context.palette.textSecondary,
         ),
-      _ => StatusBadge(label: status.label),
+      _ => StatusBadge(label: context.tr(status.label)),
     };
   }
 }
